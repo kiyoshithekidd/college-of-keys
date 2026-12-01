@@ -201,8 +201,20 @@ function getCollegeTrackViewModels(progressState = {}, catalogEntries = []) {
     const totalDrills = drills.length;
     const progressPct = totalDrills > 0 ? Math.round((completedCount / totalDrills) * 100) : 0;
 
+    const parseCollegeTierIndex = (entry) => {
+      if (Number.isFinite(Number(entry?.difficultyIndex))) {
+        return Math.max(0, Math.min(9, Math.floor(Number(entry.difficultyIndex))));
+      }
+      if (typeof entry?.spellLevel === 'number' && Number.isFinite(entry.spellLevel)) {
+        return Math.max(0, Math.min(9, Math.floor(entry.spellLevel)));
+      }
+      const str = String(entry?.spellLevel || '').toLowerCase();
+      if (!str || str.includes('cantrip')) return 0;
+      const m = str.match(/([1-9])/);
+      return m ? Number(m[1]) : 0;
+    };
     const tierSet = new Set(college.recommendedTiers || []);
-    const tierMatches = safeCatalog.filter((entry) => tierSet.has(Number(entry.spellLevel ?? entry.difficultyIndex ?? 0)));
+    const tierMatches = safeCatalog.filter((entry) => tierSet.has(parseCollegeTierIndex(entry)));
     const recommendedSongs = (tierMatches.length > 0 ? tierMatches : safeCatalog).slice(0, 4);
 
     return {

@@ -55,7 +55,9 @@ function slicePreviewNotes(notes, durationSec = PREVIEW_DURATION_SEC) {
     const velocity = Number.isFinite(rawVel)
       ? Math.max(0.15, Math.min(0.9, rawVel))
       : 0.65;
-    sliced.push({ time, duration, name, velocity });
+    const midiRaw = n.foldedMidi ?? n.midi;
+    const midi = Number.isFinite(Number(midiRaw)) ? Number(midiRaw) : undefined;
+    sliced.push({ time, duration, name, velocity, midi });
   }
   sliced.sort((a, b) => a.time - b.time);
   return sliced;
@@ -184,7 +186,7 @@ function createGrimoirePreviewController({
     const audioSrc = typeof rawUrl === 'string' ? rawUrl : (rawUrl && rawUrl.href ? rawUrl.href : String(rawUrl));
     const el = new AudioCtor(audioSrc);
     el.preload = 'auto';
-    const rawVol = Number(getBackingVolume());
+    const rawVol = Number(getBackingVolume(entry));
     el.volume = Math.max(0, Math.min(1, Number.isFinite(rawVol) ? rawVol : 0.8));
 
     audioEl = el;

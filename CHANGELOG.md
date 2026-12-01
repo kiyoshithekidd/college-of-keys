@@ -10,6 +10,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.13.3] - 2026-12-01
+
+### Fixed
+- **30-second Grimoire Piano MIDI previews (`#204`):** Fixed `extractPreviewNotesForGrimoireEntry()` in `modules/spellbook-ui.js` to read `demo.arrayBuffer` for Built-In Demo, `converted.midiArrayBuffer` for MusicXML/MXL, and `parseTxtVocalChart()` for `.txt` vocal charts; preserved numeric `midi` in `slicePreviewNotes()` (`grimoire-preview.js`) so Hardware MIDI Output plays audible notes.
+- **Grimoire Recording Preview loudness normalization (`#222`):** Persisted `loudnessGainDb` onto Grimoire entries, passed the previewed `entry` into `getBackingVolume(entry)` (`grimoire-preview.js`), and parameterized `getBackingAudioVolumeFromSlider(targetSong)` in `renderer.js`.
+- **Hall of Legends 80% note-coverage guard (`#205`):** Set `currentSong.totalNotes` in `assignSongTracksAndDifficulty()` and added a `track1Notes + track2Notes` fallback in `modules/performance-modal.js` so 1-note scrub runs cannot bypass `isQualifyingLegendRun()`.
+- **Bard Colleges, Campaign difficulty sorting, Archmage's Trial & Headliner (`#206`):** Added numeric `index` to `calculateSpellDifficulty()` and `difficultyIndex` to Grimoire entries, parsed string `spellLevel` labels in `bard-colleges.js` and `bard-campaign.js`, and guarded `setlistCompleted` with `!activeCampaignVenueId`.
+- **d20 early-close Bonus XP & Campaign Gig settlement (`#208`):** Called `fastSettle()` in `closePerformanceCheckModal()` when the d20 roller is still spinning so `onSettled` always awards Bonus XP and resolves Campaign Venue checks; tallied `outcome.bonusXp` into `activeSetlistState.totalXpEarned`.
+- **Setlist vs. Campaign & Karaoke setlist progression (`#216`):** Cleared `activeCampaignVenueId` via `exitCampaignGig()` when starting a custom Setlist, kept Campaign Venue Gigs in piano/notation views, and opened `openPerformanceCheckModal()` on Karaoke completion during custom Setlists.
+- **Folder watcher debouncing, cold-start cache & idle auto-load (`#217`):** Coalesced `fs.watch` events behind a 350ms debounce timer that defers during active playback, skipped redundant `scanWatchedDirectories()` work when directory/bundle `mtimeMs` and global hygiene haven't changed, hydrated unchanged metadata from `grimoire_library.json` on startup, and restricted `addedNewSpell` auto-load to idle state (`t <= 0.05`, no active Setlist/Campaign/Drill).
+- **Tavern Menu drag-and-drop & song unload cleanup (`#218`):** Dismissed `#tavern-title-splash` / `hideTavernMenu()` and saved `bardProfile.lastSongPath` on playable file drops, and cleared `#highway-instrument-select`, `#timeline-section-markers`, `#hud-chord-banner`, `#hud-hit-error-pill`, Capo state, and `spellSingingState.vocalChart` in `unloadCurrentSongToEmptyState()`.
+- **Lifecycle polish (`#249`):** Paused playback before `#import-save-confirm-modal`, cancelled the Spellbook page-flip timer on close + hoisted `path.resolve` above the song-list loop, and disposed idle `Tone.PitchShift` nodes at `0 st` while respecting external `sourceNode` ownership in `karaoke-pitch-shift.js`.
+
+### Tests
+- Added unit tests for `#204`, `#205`, `#206`, `#222`, and `#249`, plus the `grimoirePreviewAndRpgIntegrity` Electron DOM check in `tests/regression.test.js`.
+
+---
+
 ## [1.13.2] - 2026-11-27
 
 ### Fixed

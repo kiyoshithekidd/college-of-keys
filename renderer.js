@@ -1189,11 +1189,11 @@ if (toggleLoudnessNormCheckbox) {
   });
 }
 
-function getBackingAudioVolumeFromSlider() {
+function getBackingAudioVolumeFromSlider(targetSong = currentSong) {
   const db = Number(masterVolumeSlider?.value ?? -2);
   if (db <= -30) return 0;
   const base = Math.max(0, Math.min(1.0, 0.48 * Math.pow(10, db / 20)));
-  return applyLoudnessGainToVolume(base, currentSong?.loudnessGainDb || 0, loudnessNormEnabled);
+  return applyLoudnessGainToVolume(base, targetSong?.loudnessGainDb || 0, loudnessNormEnabled);
 }
 
 function applySynthPreset(presetName) {
@@ -1429,6 +1429,7 @@ function calculateSpellDifficulty(totalPlayableNotes, durationSeconds) {
 
   return {
     nps,
+    index: matchedTier.index,
     spellLevel: matchedTier.levelName,
     xpMultiplier: matchedTier.xpMultiplier,
     badgeClass: matchedTier.badgeClass,
@@ -2166,6 +2167,7 @@ function assignSongTracksAndDifficulty(mode = 'auto-piano', { autoSyncStemMute =
 
   currentSong.track1Notes = foldedT1.notes;
   currentSong.track2Notes = foldedT2.notes;
+  currentSong.totalNotes = foldedT1.notes.length + foldedT2.notes.length;
   currentSong.foldedNotesCount = foldedT1.foldedCount + foldedT2.foldedCount;
   currentSong._computedMidiChordMarkers = null;
 
@@ -2298,7 +2300,13 @@ function syncNotationWaitOverlayPill(nowMs = performance.now()) {
 }
 
 function setStageViewMode(mode, { announceToast = false } = {}) {
-  const nextMode = VALID_STAGE_VIEW_MODES.includes(mode) ? mode : 'highway';
+  let nextMode = VALID_STAGE_VIEW_MODES.includes(mode) ? mode : 'highway';
+  if (nextMode === 'karaoke' && activeCampaignVenueId) {
+    if (announceToast) {
+      showGrimoireToast('Campaign Venue Gigs use Piano/Notation Performance Checks — exit the Campaign Gig to use Karaoke.', 'warning');
+    }
+    nextMode = 'highway';
+  }
   const changed = stageViewMode !== nextMode;
   const prevStageViewMode = stageViewMode;
   stageViewMode = nextMode;
@@ -5340,6 +5348,9 @@ function animationLoop(timestamp) {
             songSessionStats.hasRecordedCompletion = true;
             awardVocalSessionXp();
           }
+          if (activeSetlistState.active) {
+            openPerformanceCheckModal({ recordPlay: shouldRecordCompletion });
+          }
         } else {
           if (shouldRecordCompletion) {
             songSessionStats.hasRecordedCompletion = true;
@@ -5519,6 +5530,7 @@ function extractGrimoireEntryFromBuffer(arrayBuffer, fileName, filePath, sourceT
       nps: info.nps,
       difficulty: txtDifficulty,
       spellLevel: txtDifficulty.spellLevel,
+      difficultyIndex: txtDifficulty.index,
       xpMultiplier: tierInfo.xpMultiplier || 1.0,
       isFavorite: grimoireFavorites.has(entryId),
       hasRap: info.hasRap,
@@ -5528,6 +5540,7 @@ function extractGrimoireEntryFromBuffer(arrayBuffer, fileName, filePath, sourceT
       hasBackingAudio: Boolean(bundle.backingAudioPath),
       hasSheetMusic: false,
       backingAudioPath: bundle.backingAudioPath || null,
+      loudnessGainDb: bundle.loudnessGainDb || 0,
       stems: bundle.stems || null
     };
   }
@@ -5660,11 +5673,13 @@ function extractGrimoireEntryFromBuffer(arrayBuffer, fileName, filePath, sourceT
     duration,
     nps: diff.nps,
     spellLevel: diff.spellLevel,
+    difficultyIndex: diff.index,
     badgeClass: diff.badgeClass,
     xpMultiplier: diff.xpMultiplier,
     totalNotes: playableNoteCount,
     keySignature: musicXmlMeta?.keySignature || null,
     backingAudioPath: bundle.backingAudioPath || null,
+    loudnessGainDb: bundle.loudnessGainDb || 0,
     sheetMusicPath: bundle.sheetMusicPath || null,
     youtubeUrl: bundle.youtubeUrl || null,
     spotifyUrl: bundle.spotifyUrl || null,
@@ -5799,17 +5814,22 @@ function persistGrimoireIndex() {
     duration: entry.duration,
     nps: entry.nps,
     spellLevel: entry.spellLevel,
+    difficultyIndex: entry.difficultyIndex ?? 0,
     badgeClass: entry.badgeClass,
     xpMultiplier: entry.xpMultiplier,
     totalNotes: entry.totalNotes,
     keySignature: entry.keySignature || null,
     backingAudioPath: entry.backingAudioPath || null,
+    loudnessGainDb: entry.loudnessGainDb || 0,
     sheetMusicPath: entry.sheetMusicPath || null,
     youtubeUrl: entry.youtubeUrl || null,
     spotifyUrl: entry.spotifyUrl || null,
     audioOffsetSec: entry.audioOffsetSec ?? 0,
     audioTempoRatio: entry.audioTempoRatio ?? 1.0,
     midiCleanupEnabled: typeof entry.midiCleanupEnabled === 'boolean' ? entry.midiCleanupEnabled : null,
+    _appliedCleanupEnabled: typeof entry._appliedCleanupEnabled === 'boolean' ? entry._appliedCleanupEnabled : null,
+    mtimeMs: entry.mtimeMs || 0,
+    fileSize: entry.fileSize || 0,
     hasCustomBundle: Boolean(entry.hasCustomBundle),
     isFavorite: Boolean(entry.isFavorite)
   }));
@@ -5824,6 +5844,26 @@ function persistGrimoireIndex() {
     fs.writeFileSync(GRIMOIRE_INDEX_FILE, JSON.stringify(serializable, null, 2), 'utf8');
   } catch {
     // Ignore disk write errors
+  }
+}
+
+function hydrateGrimoireFromIndexFile() {
+  try {
+    if (!fs.existsSync(GRIMOIRE_INDEX_FILE)) return;
+    const raw = fs.readFileSync(GRIMOIRE_INDEX_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    for (const item of parsed) {
+      if (!item || !item.id || !item.filePath || item.filePath === 'BUILTIN_DEMO') continue;
+      if (!item.mtimeMs || !item.fileSize) continue;
+      grimoireSpells.set(item.id, {
+        ...item,
+        rawTitle: item.rawTitle || item.title,
+        isFavorite: grimoireFavorites.has(item.id) || Boolean(item.isFavorite)
+      });
+    }
+  } catch {
+    // Ignore corrupt or missing cache; cold scan will rebuild
   }
 }
 
@@ -5844,6 +5884,34 @@ function scanWatchedDirectories(notifyOnNew = false) {
     { dir: IMPORTS_DIR, sourceTag: 'Imports/' },
     { dir: MIDI_TEST_DIR, sourceTag: 'Test Library' }
   ];
+
+  // Fast-path skip when neither watched directories, bundle store, nor global MIDI hygiene changed (#217)
+  let bundleStoreMtime = 0;
+  try {
+    if (fs.existsSync(BUNDLE_STORE_PATH)) {
+      bundleStoreMtime = fs.statSync(BUNDLE_STORE_PATH).mtimeMs || 0;
+    }
+  } catch {
+    bundleStoreMtime = 0;
+  }
+  const dirMtimes = {};
+  for (const { dir } of dirsToScan) {
+    try {
+      dirMtimes[dir] = fs.existsSync(dir) ? (fs.statSync(dir).mtimeMs || 0) : 0;
+    } catch {
+      dirMtimes[dir] = 0;
+    }
+  }
+  const lastCache = scanWatchedDirectories._lastCacheState;
+  const globalCleanupNow = Boolean(midiCleanupGlobalEnabled);
+  if (
+    lastCache &&
+    lastCache.bundleStoreMtime === bundleStoreMtime &&
+    lastCache.globalCleanup === globalCleanupNow &&
+    dirsToScan.every(({ dir }) => lastCache.dirMtimes[dir] === dirMtimes[dir])
+  ) {
+    return;
+  }
 
   const bundleStore = loadBundlesStore(BUNDLE_STORE_PATH);
   let addedNewSpell = null;
@@ -5975,6 +6043,12 @@ function scanWatchedDirectories(notifyOnNew = false) {
     }
   }
 
+  scanWatchedDirectories._lastCacheState = {
+    bundleStoreMtime,
+    globalCleanup: globalCleanupNow,
+    dirMtimes
+  };
+
   if (changed) {
     persistGrimoireIndex();
     renderGrimoireSidebar();
@@ -5982,7 +6056,7 @@ function scanWatchedDirectories(notifyOnNew = false) {
 
   if (addedNewSpell) {
     const { entry, arrayBuf } = addedNewSpell;
-    showGrimoireToast(`📖 Folder Watcher Ingested: "${entry.title}" (${entry.spellLevel}) from ${entry.sourceTag}!`);
+    showGrimoireToast(`\uD83D\uDCD6 Folder Watcher Ingested: "${entry.title}" (${entry.spellLevel}) from ${entry.sourceTag}!`);
     if (grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
       spellbookFavoritesOnly = false;
       saveSpellbookFavoritesFilter();
@@ -5990,7 +6064,13 @@ function scanWatchedDirectories(notifyOnNew = false) {
       selectedSpellbookEntryId = entry.id;
       renderSpellbookSpread();
     }
-    if (!playbackState.isPlaying) {
+    const isIdleForAutoLoad =
+      !playbackState.isPlaying &&
+      (Number(playbackState.currentTime) || 0) <= 0.05 &&
+      !activeSetlistState.active &&
+      !activeCampaignVenueId &&
+      !(arcaneDrillsUI && typeof arcaneDrillsUI.isActive === 'function' && arcaneDrillsUI.isActive());
+    if (isIdleForAutoLoad) {
       try {
         loadSongFromBuffer(arrayBuf, entry.fileName, entry.filePath, { quietSuccess: true });
       } catch (err) {
@@ -6031,6 +6111,9 @@ function initGrimoireAndWatcher() {
     // Ignore mkdir error
   }
 
+  // Hydrate unchanged entries from grimoire_library.json so cold start skips binary MIDI/XML re-parsing (#217)
+  hydrateGrimoireFromIndexFile();
+
   // Always seed the Built-In Demo Spell so The Grimoire is never empty
   seedBuiltInDemoInGrimoire();
 
@@ -6039,6 +6122,25 @@ function initGrimoireAndWatcher() {
   renderGrimoireSidebar();
 
   // Start native fs.watch on ./Imports (tracks playable notes plus bundle sidecars & paired assets)
+  let watchDebounceTimer = null;
+  let watchPendingNotify = false;
+  const scheduleDebouncedWatcherScan = (isNotes) => {
+    watchPendingNotify = watchPendingNotify || Boolean(isNotes);
+    if (watchDebounceTimer) {
+      clearTimeout(watchDebounceTimer);
+    }
+    watchDebounceTimer = setTimeout(() => {
+      watchDebounceTimer = null;
+      if (playbackState.isPlaying) {
+        // Defer directory/MIDI scans until active 60 FPS playback pauses (#217)
+        scheduleDebouncedWatcherScan(false);
+        return;
+      }
+      const shouldNotify = watchPendingNotify;
+      watchPendingNotify = false;
+      scanWatchedDirectories(shouldNotify);
+    }, 350);
+  };
   try {
     if (grimoireWatcher) {
       grimoireWatcher.close();
@@ -6046,7 +6148,7 @@ function initGrimoireAndWatcher() {
     grimoireWatcher = fs.watch(IMPORTS_DIR, { persistent: false }, (eventType, filename) => {
       if (filename && /\.(mid|midi|musicxml|xml|mxl|txt|bundle\.json|wav|mp3|ogg|m4a|flac|pdf)$/i.test(filename)) {
         const isNotes = /\.(mid|midi|musicxml|xml|mxl|txt)$/i.test(filename);
-        setTimeout(() => scanWatchedDirectories(isNotes), 180);
+        scheduleDebouncedWatcherScan(isNotes);
       }
     });
   } catch {
@@ -6146,7 +6248,7 @@ const spellbookUI = createSpellbookUI({
   grimoireSpells, songPlayHistory,
   hasPreviewBackingAudio, getAvailablePreviewSources, createGrimoirePreviewController,
   computeHallOfLegends, formatLegendDate,
-  isMusicXmlFileName, convertMusicXmlToMidiBuffer, buildDemoSpellMidiBytes,
+  isMusicXmlFileName, isTxtFileName, parseTxtVocalChart, convertMusicXmlToMidiBuffer, buildDemoSpellMidiBytes,
   foldMidiNoteDetails, midiToNoteName, formatSeconds, formatAnnalsDate,
   getSpellbookTierIndexForLevel, getSongHistoryRecord, isGrimoireEntryDeletable,
   toggleGrimoireFavorite, openDeleteSpellConfirmModal, saveSpellbookFavoritesFilter,
@@ -6619,6 +6721,27 @@ function unloadCurrentSongToEmptyState() {
   if (playableTrackSelect) {
     playableTrackSelect.innerHTML = '<option value="auto-piano">No Spell Loaded</option>';
     playableTrackSelect.disabled = true;
+  }
+  if (highwayInstrumentSelect) {
+    highwayInstrumentSelect.innerHTML = '<option value="piano">🎹 Piano (61-Key)</option>';
+    highwayInstrumentSelect.value = 'piano';
+    highwayInstrumentSelect.disabled = true;
+  }
+  if (timelineSectionMarkers) {
+    timelineSectionMarkers.innerHTML = '';
+  }
+  if (hudChordBanner) {
+    hudChordBanner.classList.add('hidden');
+  }
+  if (hudHitErrorPill) {
+    hudHitErrorPill.classList.add('hidden');
+  }
+  if (typeof spellSingingState === 'object' && spellSingingState) {
+    spellSingingState.songId = null;
+    spellSingingState.vocalChart = null;
+  }
+  if (typeof updateCapoControlsUI === 'function') {
+    updateCapoControlsUI();
   }
   if (btnPlayPause) {
     btnPlayPause.disabled = true;
@@ -10258,6 +10381,7 @@ if (btnImportSaveBackup) {
         showGrimoireToast(check.error || 'Invalid save backup file.', 'error');
         return;
       }
+      pausePlayback();
       closeAllConservatoryPopovers();
       openImportSaveConfirmModal(check.payload, check.summary);
     } catch (err) {
@@ -12368,6 +12492,9 @@ function startSetlistPlayback(name, items) {
     showGrimoireToast('Add at least one song to play a setlist.', 'error');
     return;
   }
+  if (typeof exitCampaignGig === 'function' && activeCampaignVenueId) {
+    exitCampaignGig();
+  }
   activeSetlistState.active = true;
   activeSetlistState.name = String(name || '').trim() || 'Tavern Setlist';
   activeSetlistState.items = items.map((i) => ({ ...i }));
@@ -12443,9 +12570,11 @@ function updatePerformanceModalSetlistUI({ recordPlay = false, totalAttempts = 0
     modalSetlistNext.textContent = `Total Setlist XP Earned: +${activeSetlistState.totalXpEarned.toLocaleString()} XP`;
     btnModalNextSetlist.classList.add('hidden');
     activeSetlistState.active = false;
-    checkAndUnlockAchievements({ setlistCompleted: true });
-    if (typeof updateCollegeProgress === 'function') {
-      updateCollegeProgress({ setlistCompleted: true });
+    if (!activeCampaignVenueId) {
+      checkAndUnlockAchievements({ setlistCompleted: true });
+      if (typeof updateCollegeProgress === 'function') {
+        updateCollegeProgress({ setlistCompleted: true });
+      }
     }
     refreshModalXpSection();
   }
@@ -12555,6 +12684,16 @@ window.addEventListener('drop', async (e) => {
     const resolvedPath = resolveLocalFilePath(file);
     const buffer = await file.arrayBuffer();
     loadSongFromBuffer(buffer, file.name, resolvedPath);
+    if (tavernTitleSplash && !tavernTitleSplash.classList.contains('hidden')) {
+      tavernTitleSplash.classList.add('hidden');
+    }
+    if (isTavernMenuVisible && typeof hideTavernMenu === 'function') {
+      hideTavernMenu();
+    }
+    if (currentSong && resolvedPath) {
+      bardProfile.lastSongPath = resolvedPath;
+      saveBardProfile();
+    }
     const alreadyWatched =
       isPathInsideDir(resolvedPath, IMPORTS_DIR) ||
       isPathInsideDir(resolvedPath, MIDI_TEST_DIR);
