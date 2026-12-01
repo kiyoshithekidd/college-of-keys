@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Startup song & Continue Practice (`#265`):** Updated `tryAutoLoadWorkspaceMidi()` in `renderer.js` to restore `bardProfile.lastSongPath` first, then scan `Imports/` and the project root, and fall back to the Built-In Demo Spell instead of auto-loading `Midi Test Files/John_Legend_All_Of_Me.mid`.
 - **Tavern Title Screen symmetry (`#266`):** Restored `#btn-menu-settings` as the bottom-right **Tuning Corner / Audio & Keys** card (`.station-tuning`) mirroring **How to Play** on the bottom-left while still opening the centered 4-tab `#settings-modal` over the Tavern.
 - **Vocal Lead auto-switches to Karaoke Mode (`#267`):** Selecting `instrument-vocals` (`🎤 Vocal Lead Highway`) in `#highway-instrument-select` now automatically switches the stage view to `'karaoke'`.
+- **Typing `A`/`D` inside Add & Craft Spell inputs (`#269`):** Moved the text-input guard above the Grimoire `ArrowLeft`/`A`/`ArrowRight`/`D` page-flip shortcut and guarded it against open `#grimoire-sourcing-modal` / `#settings-modal` overlays so typing song titles never flips Grimoire pages in the background.
 
 ---
 

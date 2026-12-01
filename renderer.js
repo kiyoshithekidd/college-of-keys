@@ -9187,32 +9187,36 @@ window.addEventListener('keydown', (e) => {
     }
   }
 
-  // Keyboard navigation for open Grimoire Spellbook (ArrowLeft/A, ArrowRight/D) (Issue #69, #76)
-  const deleteConfirmVisible = deleteSpellConfirmModal && !deleteSpellConfirmModal.classList.contains('hidden');
-  const questBoardVisible = questBoardModal && !questBoardModal.classList.contains('hidden');
-  if (!deleteConfirmVisible && !questBoardVisible && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
-    if (e.target !== spellbookSearchInput) {
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        e.preventDefault();
-        flipSpellbookPage(-1);
-        return;
-      }
-      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        e.preventDefault();
-        flipSpellbookPage(1);
-        return;
-      }
-    }
-  }
-
-  // Only block keyboard shortcuts when typing in text inputs (Issue #3 / H3)
+  // Block shortcuts and QWERTY piano keys when typing in text inputs or contentEditable (Issue #3 / H3)
   const tag = e.target?.tagName;
   const inputType = (e.target?.type || '').toLowerCase();
-  if (tag === 'TEXTAREA' || (tag === 'INPUT' && inputType !== 'range' && inputType !== 'file' && inputType !== 'button' && inputType !== 'checkbox')) {
+  if (
+    e.target?.isContentEditable ||
+    tag === 'TEXTAREA' ||
+    (tag === 'INPUT' && inputType !== 'range' && inputType !== 'file' && inputType !== 'button' && inputType !== 'checkbox' && inputType !== 'radio')
+  ) {
     if (e.key === 'Escape') {
       e.target.blur();
     }
     return;
+  }
+
+  // Keyboard navigation for open Grimoire Spellbook (ArrowLeft/A, ArrowRight/D) (Issue #69, #76)
+  const deleteConfirmVisible = deleteSpellConfirmModal && !deleteSpellConfirmModal.classList.contains('hidden');
+  const questBoardVisible = questBoardModal && !questBoardModal.classList.contains('hidden');
+  const sourcingVisible = grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden');
+  const settingsVisible = settingsModal && !settingsModal.classList.contains('hidden');
+  if (!deleteConfirmVisible && !questBoardVisible && !sourcingVisible && !settingsVisible && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault();
+      flipSpellbookPage(-1);
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      flipSpellbookPage(1);
+      return;
+    }
   }
 
   // Block Spacebar playback and QWERTY piano keys while the Tavern Main Menu or any modal dialog is open (Issue #33, Issue #52, Issue #71)

@@ -1519,11 +1519,22 @@ app.whenReady().then(async () => {
         !tavernMenuEl.classList.contains('hidden')
       );
 
-      // #260: Grimoire Add / Transcribe opens #grimoire-sourcing-modal with Bundle & Transcribe tabs
+      // #260 & #269: Grimoire Add / Transcribe opens #grimoire-sourcing-modal & allows typing A/D in inputs
       document.getElementById('btn-spellbook-add-spell').click();
+      const customTitleInputEl = document.getElementById('quest-custom-title');
+      let typingADNotSwallowed = false;
+      if (customTitleInputEl) {
+        customTitleInputEl.focus();
+        const evA = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+        const evD = new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true });
+        const notPreventedA = customTitleInputEl.dispatchEvent(evA);
+        const notPreventedD = customTitleInputEl.dispatchEvent(evD);
+        typingADNotSwallowed = notPreventedA && notPreventedD;
+      }
       const sourcingOpenedFromGrimoire = Boolean(
         sourcingModalEl && !sourcingModalEl.classList.contains('hidden') &&
-        !document.getElementById('quest-tab-panel-transcribe').classList.contains('hidden')
+        !document.getElementById('quest-tab-panel-transcribe').classList.contains('hidden') &&
+        typingADNotSwallowed
       );
       document.getElementById('btn-close-grimoire-sourcing').click();
       document.getElementById('btn-close-spellbook').click();
