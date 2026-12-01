@@ -11817,29 +11817,33 @@ function resolvePythonExecutable() {
 
 const questJobQueue = [];
 
+let questLastProgressPct = 0;
+let questLastBadgeText = 'Processing';
+let questLogLinesBuffer = [];
+let questLogScrollRaf = null;
+
 function updateQuestQueueUI(progressPct = null, badgeText = null) {
   const isRunning = Boolean(activeQuestChildProcess);
   const queuedCount = questJobQueue.length;
+  const resolvedPct = typeof progressPct === 'number' ? progressPct : questLastProgressPct;
+  const resolvedBadge = badgeText || questLastBadgeText || 'Processing';
+  const showBgPill = (isRunning && resolvedBadge !== 'Complete • Ingested!' && resolvedBadge !== 'Bundle Saved!') || queuedCount > 0;
   if (questQueueBadge) {
     questQueueBadge.classList.toggle('hidden', queuedCount === 0);
     questQueueBadge.textContent = `Queue: ${queuedCount}`;
   }
   if (btnQuestRunBackground) {
-    btnQuestRunBackground.classList.toggle('hidden', !isRunning && queuedCount === 0);
+    btnQuestRunBackground.classList.toggle('hidden', !showBgPill);
   }
   if (hudQuestBgPill) {
-    hudQuestBgPill.classList.toggle('hidden', !isRunning && queuedCount === 0);
-    if ((isRunning || queuedCount > 0) && hudQuestBgText) {
-      const pctStr = typeof progressPct === 'number' ? `${Math.max(0, Math.min(100, Math.round(progressPct)))}%` : '...';
+    hudQuestBgPill.classList.toggle('hidden', !showBgPill);
+    if (showBgPill && hudQuestBgText) {
+      const pctStr = typeof resolvedPct === 'number' ? `${Math.max(0, Math.min(100, Math.round(resolvedPct)))}%` : '...';
       const qStr = queuedCount > 0 ? ` (+${queuedCount} queued)` : '';
-      hudQuestBgText.textContent = `Quest: ${badgeText || 'Processing'} • ${pctStr}${qStr}`;
+      hudQuestBgText.textContent = `Craft: ${resolvedBadge} • ${pctStr}${qStr}`;
     }
   }
 }
-
-let questLastProgressPct = 0;
-let questLogLinesBuffer = [];
-let questLogScrollRaf = null;
 
 function setQuestStageUI(stageType, badgeText, progressPct, messageText) {
   if (stageType === 'warning') {
@@ -11847,6 +11851,9 @@ function setQuestStageUI(stageType, badgeText, progressPct, messageText) {
       questProgressMessage.textContent = messageText;
     }
     return;
+  }
+  if (badgeText) {
+    questLastBadgeText = badgeText;
   }
   if (questStatusBadge) {
     questStatusBadge.className = `quest-stage-pill stage-${stageType}`;

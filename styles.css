@@ -1202,6 +1202,7 @@ html, body {
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
   flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 #litrpg-hud-card.bardic-inspiration-active {
@@ -3752,7 +3753,7 @@ body.view-mode-notation .grimoire-toast {
 
   .highway-routing-controls {
     flex: 1 1 100%;
-    justify-content: flex-end;
+    justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
     padding-top: 3px;
@@ -3761,6 +3762,10 @@ body.view-mode-notation .grimoire-toast {
 }
 
 @media (max-width: 1460px) {
+  .bard-career-xp {
+    display: none;
+  }
+
   .control-group {
     padding: 2px 6px;
     gap: 4px;
@@ -7197,6 +7202,16 @@ body.view-mode-notation .grimoire-toast {
   border-color: rgba(56, 189, 248, 0.55);
   background: rgba(15, 23, 42, 0.88);
   color: #bae6fd;
+  max-width: 165px;
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+#hud-quest-bg-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hud-quest-bg-pill.hidden {
