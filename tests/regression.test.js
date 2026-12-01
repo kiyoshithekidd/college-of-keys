@@ -534,6 +534,96 @@ async function runUnitTests() {
     assert.ok(bigChart.notes.length > 100000);
   });
 
+  record('Issues #204 & #222 Grimoire preview slice preserves midi and recording preview passes entry to getBackingVolume', () => {
+    const previewMod = require(path.join(REPO_ROOT, 'grimoire-preview.js'));
+    const sliced = previewMod.slicePreviewNotes([
+      { time: 0.5, duration: 0.3, midi: 60, foldedMidi: 60, name: 'C4', velocity: 0.7 }
+    ], 30);
+    assert.strictEqual(sliced.length, 1);
+    assert.strictEqual(sliced[0].midi, 60, 'slicePreviewNotes must preserve numeric midi for Hardware MIDI Output');
+
+    let receivedEntry = null;
+    class FakeAudio {
+      constructor(src) { this.src = src; this.volume = 1; this.currentTime = 0; }
+      play() { return Promise.resolve(); }
+      pause() {}
+      removeAttribute() {}
+      load() {}
+    }
+    const ctrl = previewMod.createGrimoirePreviewController({
+      AudioCtor: FakeAudio,
+      pathToFileURL: (p) => `file://${p}`,
+      existsSyncFn: () => true,
+      getBackingVolume: (entry) => {
+        receivedEntry = entry;
+        return entry?.loudnessGainDb ? 0.25 : 0.8;
+      }
+    });
+    const entry = { id: 'test::song', backingAudioPath: '/tmp/fake.wav', loudnessGainDb: -6 };
+    ctrl.startPreview(entry, 'recording').then(() => {
+      assert.strictEqual(receivedEntry, entry, 'getBackingVolume must receive the previewed entry');
+      ctrl.stopPreview();
+    });
+  });
+
+  record('Issue #205 Hall of Legends 80% coverage guard blocks 1-note runs on multi-note songs', () => {
+    const legends = require(path.join(REPO_ROOT, 'hall-of-legends.js'));
+    const blocked = legends.isQualifyingLegendRun({
+      stageViewMode: 'highway',
+      waitMode: false,
+      playbackSpeed: 1.0,
+      handIsolation: 'both',
+      accompanimentMode: 'auto-other',
+      rehearsalLoopEnabled: false,
+      encoreDrillActive: false,
+      totalAttempts: 1,
+      totalNotes: 200
+    });
+    assert.strictEqual(blocked, false, '1-note run on 200-note song must fail 80% coverage check');
+  });
+
+  record('Issue #206 Bard Colleges & Campaign parse string spellLevel labels and difficultyIndex', () => {
+    const colleges = require(path.join(REPO_ROOT, 'bard-colleges.js'));
+    const campaign = require(path.join(REPO_ROOT, 'bard-campaign.js'));
+    const catalog = [
+      { songId: 's9', title: 'Archmage Work', filePath: '/a/s9.mid', spellLevel: '9th-Level Spell', difficultyIndex: 9 },
+      { songId: 's0', title: 'Simple Cantrip', filePath: '/a/s0.mid', spellLevel: 'Cantrip', difficultyIndex: 0 },
+      { songId: 's5', title: 'Canto Five', filePath: '/a/s5.mid', spellLevel: '5th-Level Spell' }
+    ];
+    const snaps = colleges.getCollegeTrackViewModels({}, catalog);
+    const lore = snaps.find((c) => c.id === 'lore');
+    const revelry = snaps.find((c) => c.id === 'revelry');
+    assert.strictEqual(lore.recommendedSongs[0].songId, 's0', 'Lore must recommend Cantrip-3rd tier');
+    assert.strictEqual(revelry.recommendedSongs[0].songId, 's5', 'Revelry must recommend tiers [1,2,4,5]');
+
+    const venueItems = campaign.buildVenueSetlistItems({ id: 'street-corner', songCount: 3 }, catalog);
+    assert.strictEqual(venueItems[0].songId, 's0', 'Campaign Act I must start with easiest string spellLevel');
+    assert.strictEqual(venueItems[2].songId, 's9', 'Campaign sorted pool must place hardest last');
+  });
+
+  record('Issue #249 karaoke-pitch-shift disposes idle PitchShift at 0 st and preserves external source nodes', () => {
+    const kps = require(path.join(REPO_ROOT, 'karaoke-pitch-shift.js'));
+    let disposedCount = 0;
+    let disconnectedExternal = false;
+    class FakePitchShift {
+      constructor(opts) { this.pitch = opts.pitch; }
+      toDestination() {}
+      dispose() { disposedCount += 1; }
+    }
+    const bus = kps.createKaraokePitchShiftBus({
+      Tone: { PitchShift: FakePitchShift, connect: () => {} },
+      audioContext: { destination: {} }
+    });
+    const extSource = { connect: () => {}, disconnect: () => { disconnectedExternal = true; } };
+    bus.attachMediaElement({ id: 'el1' }, { customSourceNode: extSource });
+    bus.setSemitones(2);
+    bus.setSemitones(0);
+    assert.strictEqual(disposedCount, 1, 'PitchShiftNode must be disposed when shifted back to 0 st');
+    disconnectedExternal = false;
+    bus.dispose();
+    assert.strictEqual(disconnectedExternal, false, 'dispose() must not disconnect externally owned sourceNode');
+  });
+
   record('Issue #139 OMR XML title override preserves $1/$& tokens safely', () => {
     const omr = require(path.join(REPO_ROOT, 'omr-confidence.js'));
     const xml = '<score-partwise version="3.1"><work><work-title>Old</work-title></work><part id="P1"><measure number="1"></measure></part></score-partwise>';
@@ -1224,6 +1314,48 @@ app.whenReady().then(async () => {
         lnPersisted &&
         tapSyncVisible &&
         tapRowCount === 2
+      );
+
+      // Issues #204, #205, #206, #208, #216, #218: Preview Demo/MIDI, totalNotes, difficulty.index, fastSettle, Setlist/Campaign isolation & unload cleanup
+      const demoEntry = grimoireSpells.get('builtin::demo');
+      const demoPreviewResult = demoEntry ? await spellbookUI.grimoirePreviewController.startPreview(demoEntry, 'midi') : false;
+      spellbookUI.stopGrimoirePreview();
+
+      if (demoEntry) loadGrimoireEntry(demoEntry);
+      const demoHasTotalNotes = Number(currentSong?.totalNotes) > 0 && typeof currentSong?.difficulty?.index === 'number';
+
+      // Issue #208: early closePerformanceCheckModal calls fastSettle on unsettled roller
+      let fastSettledCalled = false;
+      const prevRoller = activeD20Roller;
+      activeD20Roller = {
+        isSettled: () => false,
+        fastSettle: () => { fastSettledCalled = true; },
+        dispose: () => {}
+      };
+      performanceModalModule.closePerformanceCheckModal();
+      activeD20Roller = prevRoller;
+
+      // Issue #216: startSetlistPlayback clears activeCampaignVenueId
+      activeCampaignVenueId = 'street-corner';
+      startSetlistPlayback('Test Setlist', [{ songId: 'builtin::demo', title: 'Demo', filePath: 'BUILTIN_DEMO' }]);
+      const campaignClearedOnCustomSetlist = activeCampaignVenueId === null;
+      activeSetlistState.active = false;
+      pausePlayback();
+
+      // Issue #218: unloadCurrentSongToEmptyState clears highwayInstrumentSelect, section markers, and vocalChart
+      unloadCurrentSongToEmptyState();
+      const unloadCleanedHud = Boolean(
+        document.getElementById('highway-instrument-select')?.disabled === true &&
+        document.getElementById('timeline-section-markers')?.innerHTML === '' &&
+        spellSingingState.vocalChart === null
+      );
+
+      checks.grimoirePreviewAndRpgIntegrity = Boolean(
+        demoPreviewResult === true &&
+        demoHasTotalNotes &&
+        fastSettledCalled &&
+        campaignClearedOnCustomSetlist &&
+        unloadCleanedHud
       );
 
       return checks;

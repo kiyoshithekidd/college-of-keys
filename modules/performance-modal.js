@@ -609,7 +609,7 @@ function createPerformanceModalModule(deps) {
       const runXpBeforeBonus = Math.max(0, Number(songSessionStats.songXpEarned) || 0);
       const totalSongNotes = Array.isArray(deps.currentSong.notes)
         ? deps.currentSong.notes.length
-        : (Number(deps.currentSong.totalNotes) || 0);
+        : (Number(deps.currentSong.totalNotes) || ((deps.currentSong.track1Notes?.length || 0) + (deps.currentSong.track2Notes?.length || 0)));
       const qualifiedForLegends = isQualifyingLegendRun({
         stageViewMode: deps.stageViewMode,
         waitMode: Boolean(playbackState.waitMode),
@@ -815,6 +815,9 @@ function createPerformanceModalModule(deps) {
           songSessionStats.d20Outcome = outcome;
           if (outcome.bonusXp > 0) {
             awardBardXp(outcome.bonusXp);
+            if (activeSetlistState?.active || typeof activeSetlistState?.totalXpEarned === 'number') {
+              activeSetlistState.totalXpEarned = (Number(activeSetlistState.totalXpEarned) || 0) + outcome.bonusXp;
+            }
             refreshModalXpSection();
           }
           applyD20OutcomeToModal(outcome, false);
@@ -853,6 +856,14 @@ function createPerformanceModalModule(deps) {
   }
 
   function closePerformanceCheckModal() {
+    if (
+      deps.activeD20Roller &&
+      typeof deps.activeD20Roller.isSettled === 'function' &&
+      !deps.activeD20Roller.isSettled() &&
+      typeof deps.activeD20Roller.fastSettle === 'function'
+    ) {
+      deps.activeD20Roller.fastSettle();
+    }
     disposeActiveD20Roller();
     performanceCheckModal.classList.add('hidden');
   }

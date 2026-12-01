@@ -109,8 +109,20 @@ function buildVenueSetlistItems(venue, catalogEntries = []) {
     ? catalogEntries
     : [{ songId: 'builtin::demo', title: 'Ballad of the Silver Flagon (Demo Spell)', filePath: 'BUILTIN_DEMO', spellLevel: 1 }];
 
+  const parseCampaignTierIndex = (entry) => {
+    if (Number.isFinite(Number(entry?.difficultyIndex))) {
+      return Math.max(0, Math.min(9, Math.floor(Number(entry.difficultyIndex))));
+    }
+    if (typeof entry?.spellLevel === 'number' && Number.isFinite(entry.spellLevel)) {
+      return Math.max(0, Math.min(9, Math.floor(entry.spellLevel)));
+    }
+    const str = String(entry?.spellLevel || '').toLowerCase();
+    if (!str || str.includes('cantrip')) return 0;
+    const m = str.match(/([1-9])/);
+    return m ? Number(m[1]) : 0;
+  };
   // Sort pool by difficulty ascending so later venues lean toward harder songs if available
-  const sorted = [...pool].sort((a, b) => (Number(a.spellLevel) || 0) - (Number(b.spellLevel) || 0));
+  const sorted = [...pool].sort((a, b) => parseCampaignTierIndex(a) - parseCampaignTierIndex(b));
   const venueIdx = Math.max(0, CAMPAIGN_VENUES.findIndex((v) => v.id === venue.id));
   const startOffset = sorted.length > 1 ? Math.min(sorted.length - 1, venueIdx) : 0;
 

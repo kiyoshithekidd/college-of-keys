@@ -13,7 +13,7 @@ function createSpellbookUI(ctx) {
     grimoireSpells, songPlayHistory,
     hasPreviewBackingAudio, getAvailablePreviewSources, createGrimoirePreviewController,
     computeHallOfLegends, formatLegendDate,
-    isMusicXmlFileName, convertMusicXmlToMidiBuffer, buildDemoSpellMidiBytes,
+    isMusicXmlFileName, isTxtFileName, parseTxtVocalChart, convertMusicXmlToMidiBuffer, buildDemoSpellMidiBytes,
     foldMidiNoteDetails, midiToNoteName, formatSeconds, formatAnnalsDate,
     getSpellbookTierIndexForLevel, getSongHistoryRecord, isGrimoireEntryDeletable,
     toggleGrimoireFavorite, openDeleteSpellConfirmModal, saveSpellbookFavoritesFilter,
@@ -82,13 +82,38 @@ function createSpellbookUI(ctx) {
     if (!entry) return [];
     let arrayBuf = null;
     if (entry.filePath === 'BUILTIN_DEMO') {
-      const bytes = buildDemoSpellMidiBytes();
-      arrayBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      const demo = buildDemoSpellMidiBytes();
+      if (demo?.arrayBuffer instanceof ArrayBuffer) {
+        arrayBuf = demo.arrayBuffer;
+      } else if (demo && demo.buffer) {
+        arrayBuf = demo.buffer.slice(demo.byteOffset, demo.byteOffset + demo.byteLength);
+      }
     } else if (entry.filePath && fs.existsSync(entry.filePath)) {
       const rawBuf = fs.readFileSync(entry.filePath);
-      if (isMusicXmlFileName(entry.fileName || entry.filePath)) {
-        const converted = convertMusicXmlToMidiBuffer(rawBuf, entry.fileName || path.basename(entry.filePath));
-        if (converted && converted.midiBytes) {
+      const targetName = entry.fileName || path.basename(entry.filePath);
+      if (typeof isTxtFileName === 'function' && isTxtFileName(targetName) && typeof parseTxtVocalChart === 'function') {
+        const parsed = parseTxtVocalChart(rawBuf, entry.title || targetName.replace(/\.txt$/i, ''));
+        const voiceNotes = parsed?.voices?.P1?.length > 0 ? parsed.voices.P1 : (parsed?.voices?.P2 || []);
+        return voiceNotes
+          .filter((n) => n && !n.isRap && Number.isFinite(Number(n.midi)))
+          .map((n) => {
+            const folded = foldMidiNoteDetails(n.midi);
+            return {
+              midi: n.midi,
+              foldedMidi: folded.foldedMidi,
+              name: midiToNoteName(folded.foldedMidi),
+              foldedName: midiToNoteName(folded.foldedMidi),
+              time: n.time,
+              duration: Math.max(0.08, (Number(n.endTime) || n.time + 0.25) - n.time),
+              velocity: 0.72
+            };
+          });
+      }
+      if (isMusicXmlFileName(targetName)) {
+        const converted = convertMusicXmlToMidiBuffer(rawBuf, targetName);
+        if (converted?.midiArrayBuffer instanceof ArrayBuffer) {
+          arrayBuf = converted.midiArrayBuffer;
+        } else if (converted?.midiBytes?.buffer) {
           arrayBuf = converted.midiBytes.buffer.slice(
             converted.midiBytes.byteOffset,
             converted.midiBytes.byteOffset + converted.midiBytes.byteLength
@@ -124,7 +149,7 @@ function createSpellbookUI(ctx) {
     Tone,
     AudioCtor: typeof Audio !== 'undefined' ? Audio : null,
     pathToFileURL,
-    getBackingVolume: () => getBackingAudioVolumeFromSlider(),
+    getBackingVolume: (previewEntry) => getBackingAudioVolumeFromSlider(previewEntry),
     ensureAudioReady,
     getPianoInstrument: () => getActiveInstrument(),
     extractNotesForEntry: extractPreviewNotesForGrimoireEntry,
@@ -270,7 +295,14 @@ function createSpellbookUI(ctx) {
     closeSpellbookPreviewMenu();
   });
 
+  let spellbookFlipTimer = null;
+
   function closeGrimoireSpellbook() {
+    if (spellbookFlipTimer) {
+      clearTimeout(spellbookFlipTimer);
+      spellbookFlipTimer = null;
+    }
+    ctx.isSpellbookFlipping = false;
     stopGrimoirePreview();
     if (grimoireSpellbookModal) {
       grimoireSpellbookModal.classList.add('hidden');
@@ -318,7 +350,12 @@ function createSpellbookUI(ctx) {
       spellbookSpread.classList.add(animClass);
     }
 
-    setTimeout(() => {
+    if (spellbookFlipTimer) {
+      clearTimeout(spellbookFlipTimer);
+      spellbookFlipTimer = null;
+    }
+    spellbookFlipTimer = setTimeout(() => {
+      spellbookFlipTimer = null;
       ctx.currentSpellbookTierIndex = targetIndex;
       renderSpellbookSpread();
       if (spellbookSpread) {
@@ -627,13 +664,15 @@ function createSpellbookUI(ctx) {
       ctx.selectedSpellbookEntryId = selectedEntry.id;
 
       let starBtnToRefocus = null;
+      const activeSongResolvedPath = ctx.currentSong?.filePath ? path.resolve(String(ctx.currentSong.filePath)) : null;
+      const activeSongFileNameLower = ctx.currentSong?.fileName ? ctx.currentSong.fileName.toLowerCase() : '';
 
       for (const entry of matchingSongs) {
         const isSelected = entry.id === ctx.selectedSpellbookEntryId;
         const isActiveHighway = Boolean(
           ctx.currentSong &&
-          ((ctx.currentSong.filePath && entry.filePath && path.resolve(String(ctx.currentSong.filePath)) === path.resolve(String(entry.filePath))) ||
-           ctx.currentSong.fileName.toLowerCase() === entry.fileName.toLowerCase())
+          ((activeSongResolvedPath && entry.filePath && activeSongResolvedPath === path.resolve(String(entry.filePath))) ||
+           (activeSongFileNameLower && entry.fileName && activeSongFileNameLower === entry.fileName.toLowerCase()))
         );
 
         const item = document.createElement('div');

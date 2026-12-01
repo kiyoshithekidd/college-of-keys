@@ -105,7 +105,7 @@ function createKaraokePitchShiftBus({ Tone = null, audioContext = null } = {}) {
       }
     }
 
-    const entry = { sourceNode: srcNode, connectedTarget: null };
+    const entry = { sourceNode: srcNode, connectedTarget: null, ownsSourceNode: !customSourceNode };
     attachedElements.set(mediaEl, entry);
     routeEntry(entry);
     return true;
@@ -123,6 +123,14 @@ function createKaraokePitchShiftBus({ Tone = null, audioContext = null } = {}) {
     for (const entry of attachedElements.values()) {
       routeEntry(entry);
     }
+    if (currentSemitones === 0 && pitchShiftNode) {
+      try {
+        pitchShiftNode.dispose();
+      } catch {
+        // Ignore dispose errors
+      }
+      pitchShiftNode = null;
+    }
     return currentSemitones;
   }
 
@@ -130,10 +138,12 @@ function createKaraokePitchShiftBus({ Tone = null, audioContext = null } = {}) {
     if (disposed) return;
     disposed = true;
     for (const entry of attachedElements.values()) {
-      try {
-        entry.sourceNode.disconnect();
-      } catch {
-        // Ignore disconnect errors
+      if (entry.ownsSourceNode) {
+        try {
+          entry.sourceNode.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
       }
     }
     attachedElements.clear();
