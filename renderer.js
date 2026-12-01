@@ -7191,8 +7191,10 @@ function dropTestMidiIntoImports() {
  * otherwise fall back to the Built-In Demo Spell so the Spell Highway is immediately playable (Issue #34).
  */
 function tryAutoLoadWorkspaceMidi() {
+  if (typeof restoreLastSong === 'function' && restoreLastSong()) {
+    return;
+  }
   const searchDirs = [
-    path.join(__dirname, 'Midi Test Files'),
     path.join(__dirname, 'Imports'),
     __dirname
   ];
@@ -9185,32 +9187,36 @@ window.addEventListener('keydown', (e) => {
     }
   }
 
-  // Keyboard navigation for open Grimoire Spellbook (ArrowLeft/A, ArrowRight/D) (Issue #69, #76)
-  const deleteConfirmVisible = deleteSpellConfirmModal && !deleteSpellConfirmModal.classList.contains('hidden');
-  const questBoardVisible = questBoardModal && !questBoardModal.classList.contains('hidden');
-  if (!deleteConfirmVisible && !questBoardVisible && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
-    if (e.target !== spellbookSearchInput) {
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        e.preventDefault();
-        flipSpellbookPage(-1);
-        return;
-      }
-      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        e.preventDefault();
-        flipSpellbookPage(1);
-        return;
-      }
-    }
-  }
-
-  // Only block keyboard shortcuts when typing in text inputs (Issue #3 / H3)
+  // Block shortcuts and QWERTY piano keys when typing in text inputs or contentEditable (Issue #3 / H3)
   const tag = e.target?.tagName;
   const inputType = (e.target?.type || '').toLowerCase();
-  if (tag === 'TEXTAREA' || (tag === 'INPUT' && inputType !== 'range' && inputType !== 'file' && inputType !== 'button' && inputType !== 'checkbox')) {
+  if (
+    e.target?.isContentEditable ||
+    tag === 'TEXTAREA' ||
+    (tag === 'INPUT' && inputType !== 'range' && inputType !== 'file' && inputType !== 'button' && inputType !== 'checkbox' && inputType !== 'radio')
+  ) {
     if (e.key === 'Escape') {
       e.target.blur();
     }
     return;
+  }
+
+  // Keyboard navigation for open Grimoire Spellbook (ArrowLeft/A, ArrowRight/D) (Issue #69, #76)
+  const deleteConfirmVisible = deleteSpellConfirmModal && !deleteSpellConfirmModal.classList.contains('hidden');
+  const questBoardVisible = questBoardModal && !questBoardModal.classList.contains('hidden');
+  const sourcingVisible = grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden');
+  const settingsVisible = settingsModal && !settingsModal.classList.contains('hidden');
+  if (!deleteConfirmVisible && !questBoardVisible && !sourcingVisible && !settingsVisible && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault();
+      flipSpellbookPage(-1);
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      flipSpellbookPage(1);
+      return;
+    }
   }
 
   // Block Spacebar playback and QWERTY piano keys while the Tavern Main Menu or any modal dialog is open (Issue #33, Issue #52, Issue #71)
@@ -9853,11 +9859,16 @@ if (highwayInstrumentSelect) {
   highwayInstrumentSelect.addEventListener('change', (e) => {
     const val = e.target.value;
     assignSongTracksAndDifficulty(val, { autoSyncStemMute: true });
-    const instObj = HIGHWAY_INSTRUMENTS.find((inst) => `instrument-${inst.id}` === val);
-    if (instObj) {
-      showGrimoireToast(`${instObj.icon} Switched to ${instObj.label}${currentSong?.stems ? ` (${instObj.shortLabel} stem muted for live play-along)` : ''}`);
-    } else if (val === 'full-song-arrangement') {
-      showGrimoireToast('\uD83C\uDFA4 Switched to Full-Song Arrangement (RH Melody + LH Chords)');
+    if (val === 'instrument-vocals') {
+      setStageViewMode('karaoke');
+      showGrimoireToast('\uD83C\uDFA4 Switched to Vocal Lead — Karaoke Mode!');
+    } else {
+      const instObj = HIGHWAY_INSTRUMENTS.find((inst) => `instrument-${inst.id}` === val);
+      if (instObj) {
+        showGrimoireToast(`${instObj.icon} Switched to ${instObj.label}${currentSong?.stems ? ` (${instObj.shortLabel} stem muted for live play-along)` : ''}`);
+      } else if (val === 'full-song-arrangement') {
+        showGrimoireToast('\uD83C\uDFA4 Switched to Full-Song Arrangement (RH Melody + LH Chords)');
+      }
     }
     e.target.blur();
   });
@@ -11806,29 +11817,33 @@ function resolvePythonExecutable() {
 
 const questJobQueue = [];
 
+let questLastProgressPct = 0;
+let questLastBadgeText = 'Processing';
+let questLogLinesBuffer = [];
+let questLogScrollRaf = null;
+
 function updateQuestQueueUI(progressPct = null, badgeText = null) {
   const isRunning = Boolean(activeQuestChildProcess);
   const queuedCount = questJobQueue.length;
+  const resolvedPct = typeof progressPct === 'number' ? progressPct : questLastProgressPct;
+  const resolvedBadge = badgeText || questLastBadgeText || 'Processing';
+  const showBgPill = (isRunning && resolvedBadge !== 'Complete • Ingested!' && resolvedBadge !== 'Bundle Saved!') || queuedCount > 0;
   if (questQueueBadge) {
     questQueueBadge.classList.toggle('hidden', queuedCount === 0);
     questQueueBadge.textContent = `Queue: ${queuedCount}`;
   }
   if (btnQuestRunBackground) {
-    btnQuestRunBackground.classList.toggle('hidden', !isRunning && queuedCount === 0);
+    btnQuestRunBackground.classList.toggle('hidden', !showBgPill);
   }
   if (hudQuestBgPill) {
-    hudQuestBgPill.classList.toggle('hidden', !isRunning && queuedCount === 0);
-    if ((isRunning || queuedCount > 0) && hudQuestBgText) {
-      const pctStr = typeof progressPct === 'number' ? `${Math.max(0, Math.min(100, Math.round(progressPct)))}%` : '...';
+    hudQuestBgPill.classList.toggle('hidden', !showBgPill);
+    if (showBgPill && hudQuestBgText) {
+      const pctStr = typeof resolvedPct === 'number' ? `${Math.max(0, Math.min(100, Math.round(resolvedPct)))}%` : '...';
       const qStr = queuedCount > 0 ? ` (+${queuedCount} queued)` : '';
-      hudQuestBgText.textContent = `Quest: ${badgeText || 'Processing'} • ${pctStr}${qStr}`;
+      hudQuestBgText.textContent = `Craft: ${resolvedBadge} • ${pctStr}${qStr}`;
     }
   }
 }
-
-let questLastProgressPct = 0;
-let questLogLinesBuffer = [];
-let questLogScrollRaf = null;
 
 function setQuestStageUI(stageType, badgeText, progressPct, messageText) {
   if (stageType === 'warning') {
@@ -11836,6 +11851,9 @@ function setQuestStageUI(stageType, badgeText, progressPct, messageText) {
       questProgressMessage.textContent = messageText;
     }
     return;
+  }
+  if (badgeText) {
+    questLastBadgeText = badgeText;
   }
   if (questStatusBadge) {
     questStatusBadge.className = `quest-stage-pill stage-${stageType}`;

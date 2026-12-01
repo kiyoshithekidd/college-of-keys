@@ -56,7 +56,8 @@ html, body {
   background: linear-gradient(180deg, #221a14 0%, #140f0b 100%);
   border-bottom: 1px solid var(--border-brass);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
-  z-index: 30;
+  position: relative;
+  z-index: 45;
   flex-wrap: nowrap;
 }
 
@@ -272,7 +273,8 @@ html, body {
   background: linear-gradient(180deg, #1a140f 0%, #100c08 100%);
   border-bottom: 2px solid var(--border-brass);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
-  z-index: 25;
+  position: relative;
+  z-index: 40;
   flex-wrap: nowrap;
 }
 
@@ -1202,6 +1204,7 @@ html, body {
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
   flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 #litrpg-hud-card.bardic-inspiration-active {
@@ -3752,11 +3755,23 @@ body.view-mode-notation .grimoire-toast {
 
   .highway-routing-controls {
     flex: 1 1 100%;
-    justify-content: flex-end;
+    justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
     padding-top: 3px;
     border-top: 1px solid rgba(138, 109, 47, 0.22);
+  }
+}
+
+@media (max-width: 1520px) {
+  .bard-career-xp {
+    display: none;
+  }
+
+  .xp-bar-section {
+    width: 95px;
+    min-width: 65px;
+    flex: 0 1 95px;
   }
 }
 
@@ -7197,6 +7212,16 @@ body.view-mode-notation .grimoire-toast {
   border-color: rgba(56, 189, 248, 0.55);
   background: rgba(15, 23, 42, 0.88);
   color: #bae6fd;
+  max-width: 165px;
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+#hud-quest-bg-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hud-quest-bg-pill.hidden {
