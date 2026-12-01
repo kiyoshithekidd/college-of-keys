@@ -31,6 +31,20 @@ ipcMain.handle('show-open-backup-dialog', async (event) => {
   }
 });
 
+ipcMain.handle('show-open-lyrics-dialog', async (event) => {
+  try {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Select Known Lyrics File (.txt or .lrc)',
+      properties: ['openFile'],
+      filters: [{ name: 'Lyrics Files', extensions: ['txt', 'lrc'] }]
+    });
+    return { canceled: Boolean(res.canceled), filePath: (res.filePaths && res.filePaths[0]) || null };
+  } catch (err) {
+    return { canceled: true, error: err?.message || String(err) };
+  }
+});
+
 ipcMain.handle('open-folder-in-explorer', async (_event, targetDir) => {
   try {
     if (!targetDir || typeof targetDir !== 'string') {

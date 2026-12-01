@@ -10,6 +10,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.13.4] - 2026-12-01
+
+### Fixed
+- **Known-Lyrics Forced Alignment formatting (`#198`):** Fixed `_align_known_lyrics_to_vocals()` in `python_ml/transcribe_quest.py` to format `[mm:ss.xx]` line brackets and `<mm:ss.xx>` word tags without passing an invalid `angled=True` kwarg to `_format_lrc_ts()`, and narrowed the `cuda -> cpu` fallback `try/except` to model load & alignment.
+- **Full-Song CREPE RoFormer & De-Reverb routing (`#199`):** Passed `vocal_sep_preset` and `dereverb_vocals` into `try_full_song_demucs_crepe_arrangement()` (running RoFormer/De-Reverb even when 6-stem separation is unchecked and feeding `_vocals_for_pitch` / `vocals_lead` to `extract_vocal_melody_crepe()`), and applied `--vocal-sep-preset roformer` inside `--audio-only --split-stems`.
+- **Windows Python ML setup & requirements (`#200`):** Updated `python_ml/setup_ml_env.bat` to create `python_ml/.venv`, prioritized `Python 3.12 -> 3.11 -> 3.10 -> 3.13 -> 3.14` across `setup_ml_env.bat`, `run_transcriber.bat`, and `renderer.js`, installed core deps (`setuptools<81`) separately from optional `homr` with `%ERRORLEVEL%` + `import basic_pitch` verification, and added `faster-whisper>=1.0.0` to `python_ml/requirements-pro.txt`.
+- **Quest Board FIFO queue flags, `--lyrics-file` UI & warning progress (`#212`):** Snapshotted `vocalSepPreset`, `dereverbVocals`, `lyricsLang`, and `lyricsFilePath` on queued jobs, added an optional **📄 Pick Lyrics (.txt/.lrc)** picker (`show-open-lyrics-dialog` IPC) wired to `--lyrics-file`, added `lyrics` / `converting_audio` stage labels, and prevented `warning` status lines from regressing the progress bar.
+- **Process tree teardown & orphan cleanup (`#213`):** Added shared `killProcessTree()` for OMR cancel and `beforeunload`, registered `SIGTERM` handlers and `Popen` cleanup in `python_ml/omr_import.py` and `python_ml/transcribe_quest.py`, rolled back newly created `Imports/` WAVs and `*_stems/` folders when MIDI transcription fails, and persisted `stems` on MIDI/MusicXML Grimoire entries so archiving moves stem folders cleanly.
+- **Song Bundle `--audio-only` queue handoff (`#214`):** Drained `questJobQueue` when `downloadYoutubeAudioOnlyForBundle()` settles and closed the 120ms inter-job lock race in `runQuestBoardTranscriber()`.
+- **FFmpeg EBU R128 LUFS measurement (`#229`):** Passed `encoding="utf-8", errors="replace"` to FFmpeg `subprocess.run()`, tightened the JSON regex to `r'\{[^{}]*"input_i"[^{}]*\}'`, and measured `loudnessGainDb` on `--audio-only` runs.
+
+### Added
+- **Quest Board & Hall of Legends polish (`#248`):** Ring-buffered `appendQuestLogLine()` to 300 lines with `requestAnimationFrame` scroll coalescing, guarded hidden focus restoration in `closeHowToPlayModal()`, and excluded `+25 Chain Boost` runs (`usedDebugBoost`) from `isQualifyingLegendRun()`.
+- **Tests:** Added unit test for `#248` (`usedDebugBoost`), Python verification for `#198`/`#229`, and the `questHardeningAndLyricsPicker` Electron DOM check for `#212`/`#248` in `tests/regression.test.js`.
+
+---
+
 ## [1.13.3] - 2026-12-01
 
 ### Fixed

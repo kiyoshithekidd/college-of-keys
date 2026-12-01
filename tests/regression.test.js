@@ -624,6 +624,23 @@ async function runUnitTests() {
     assert.strictEqual(disconnectedExternal, false, 'dispose() must not disconnect externally owned sourceNode');
   });
 
+  record('Issue #248 Hall of Legends excludes runs that used +25 Chain Boost debug button', () => {
+    const legends = require(path.join(REPO_ROOT, 'hall-of-legends.js'));
+    const blocked = legends.isQualifyingLegendRun({
+      stageViewMode: 'highway',
+      waitMode: false,
+      playbackSpeed: 1.0,
+      handIsolation: 'both',
+      accompanimentMode: 'auto-other',
+      rehearsalLoopEnabled: false,
+      encoreDrillActive: false,
+      usedDebugBoost: true,
+      totalAttempts: 100,
+      totalNotes: 100
+    });
+    assert.strictEqual(blocked, false, 'usedDebugBoost must disqualify run from Hall of Legends');
+  });
+
   record('Issue #139 OMR XML title override preserves $1/$& tokens safely', () => {
     const omr = require(path.join(REPO_ROOT, 'omr-confidence.js'));
     const xml = '<score-partwise version="3.1"><work><work-title>Old</work-title></work><part id="P1"><measure number="1"></measure></part></score-partwise>';
@@ -1356,6 +1373,17 @@ app.whenReady().then(async () => {
         fastSettledCalled &&
         campaignClearedOnCustomSetlist &&
         unloadCleanedHud
+      );
+
+      // Issues #212 & #248: Quest Board lyrics file picker + non-regressing warning stage + debug boost flag
+      setQuestStageUI('running', 'Splitting 6 Stems...', 60, 'Splitting...');
+      setQuestStageUI('warning', null, 15, 'Non-fatal warning');
+      const questPctAfterWarn = document.getElementById('quest-progress-pct')?.textContent;
+      setQuestStageUI('idle', 'Ready', 0, 'Ready');
+      checks.questHardeningAndLyricsPicker = Boolean(
+        document.getElementById('btn-quest-pick-lyrics-file') &&
+        document.getElementById('quest-lyrics-file-label') &&
+        questPctAfterWarn === '60%'
       );
 
       return checks;

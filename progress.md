@@ -1,6 +1,6 @@
 # College of Keys — Progress & Roadmap
 
-Last Updated: 2026-12-01 (v1.13.3)
+Last Updated: 2026-12-01 (v1.13.4)
 
 ## Completed & Merged to `main`
 - **Bug Backlog & Maintenance:** `#98`–`#105`, `#107`, `#110`, `#121` (Electron `v45.3.4` runtime upgrade), `#122`
@@ -34,4 +34,4 @@ Last Updated: 2026-12-01 (v1.13.3)
 
 ## Codebase Sweep (2026-11-27)
 
-56 verified findings (`#196`–`#251`) are bundled into milestones `v1.13.1`–`v1.13.5` and `v1.14.0`; see `docs/codebase-sweep-findings.md`. `v1.13.1` (`#196`, `#197`, `#209`–`#211`, `#219`, `#220`, `#238`, `#239`) , `v1.13.2` (`#201`–`#203`, `#224`, `#231`–`#233`, `#244`, `#250`), and `v1.13.3` (`#204`–`#206`, `#208`, `#216`–`#218`, `#222`, `#249`) are shipped.
+56 verified findings (`#196`–`#251`) are bundled into milestones `v1.13.1`–`v1.13.5` and `v1.14.0`; see `docs/codebase-sweep-findings.md`. `v1.13.1` (`#196`, `#197`, `#209`–`#211`, `#219`, `#220`, `#238`, `#239`) , `v1.13.2` (`#201`–`#203`, `#224`, `#231`–`#233`, `#244`, `#250`), , `v1.13.3` (`#204`–`#206`, `#208`, `#216`–`#218`, `#222`, `#249`), and `v1.13.4` (`#198`–`#200`, `#212`–`#214`, `#229`, `#248`) are shipped.

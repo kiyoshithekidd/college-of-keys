@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -121,6 +122,10 @@ def build_self_test_musicxml():
 
 
 def main():
+    try:
+        signal.signal(signal.SIGTERM, lambda *_args: sys.exit(143))
+    except Exception:
+        pass
     parser = argparse.ArgumentParser(description="College of Keys OMR Importer (PDF / Scan -> MusicXML)")
     parser.add_argument('input_path', nargs='?', help='Path to input PDF or sheet music image')
     parser.add_argument('--out', required=True, help='Output .musicxml file path')
@@ -251,14 +256,24 @@ def main():
                 if args.tempo and args.tempo > 0:
                     cmd.extend(['--output-tempo', str(args.tempo)])
 
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
                 try:
-                    proc = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+                    stdout_txt, stderr_txt = proc.communicate(timeout=180)
                 except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.communicate()
                     warnings.append(f'Page {idx} timed out after 180s during OMR.')
                     continue
+                except BaseException:
+                    proc.kill()
+                    try:
+                        proc.communicate(timeout=2)
+                    except Exception:
+                        pass
+                    raise
                 expected_xml = img_path.with_suffix('.musicxml')
                 if proc.returncode != 0 or not expected_xml.is_file():
-                    err_tail = (proc.stderr or proc.stdout or '').strip().splitlines()[-1:] or ['Unknown OMR failure']
+                    err_tail = (stderr_txt or stdout_txt or '').strip().splitlines()[-1:] or ['Unknown OMR failure']
                     warnings.append(f'Page {idx} failed OMR ({err_tail[0]}).')
                     continue
                 xml_outputs.append(expected_xml)

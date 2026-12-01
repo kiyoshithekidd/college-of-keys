@@ -618,6 +618,7 @@ function createPerformanceModalModule(deps) {
         accompanimentMode: playbackState.accompanimentMode,
         rehearsalLoopEnabled: Boolean(rehearsalLoopState?.enabled),
         encoreDrillActive: Boolean(encoreDrillQueue?.active),
+        usedDebugBoost: Boolean(songSessionStats.usedDebugBoost),
         totalAttempts,
         totalNotes: totalSongNotes
       });
