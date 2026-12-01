@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.15.0] - 2026-12-01
+
+### Changed
+- **Song Sourcing Moved into The Grimoire (`#260`):** Relocated **Clean Song Bundle** (`MIDI / Sheet + Audio`), **AI Audio-to-MIDI Transcribe**, and **External Bardic Archives** into a dedicated `#grimoire-sourcing-modal` (`✨ Add & Craft Spell`) launched from The Grimoire's `✨ Add / Transcribe` header button, empty-tier CTA, and `🔗 Pair Audio` action—leaving **The Quest Board** (`#quest-board-modal`) cleanly focused on **Today's Tavern Bounties**.
+- **4-Tab `Audio & Keys` Settings Modal & Live Bar 1 Diagnostics (`#261`):** Converted `#settings-popover` into a centered 4-tab modal (`#settings-modal`: *Audio & Synth* | *MIDI & Instruments* | *Highway & Gameplay* | *Save & Data*), moved live `CC64` Sustain and `Active Glyphs` readouts into Bar 1 (`#tavern-header`), and fixed `#btn-menu-settings` on the Tavern Title Screen so opening Settings no longer kicks the user onto the Song Highway.
+- **Keep Tavern Visible Behind Hub Modals (`#262`):** Stopped hiding `#tavern-main-menu` when opening **The Grimoire** or **The Quest Board** from the Title Screen.
+- **Unified `Wait | Rhythm` Toggle & Surfaced Tavern Career Modes (`#263`):** Grouped `#btn-wait-mode` and `#btn-rhythm-mode` into a compact `#practice-play-mode-segmented` pill in Bar 2, surfaced **Bard Colleges**, **Campaign Tour**, and **Arcane Drills** into an always-visible `.tavern-career-quick-row` on `#tavern-bard-card`, and moved **Audio & Keys** to a sleek top-right corner utility pill (`.tavern-corner-settings-btn`) on the Tavern Title Screen.
+
+### Tests
+- Added the `tavernAndStageUxPolish` Electron DOM regression check in `tests/regression.test.js` covering `#260`–`#263`.
+
+---
+
 ## [1.14.0] - 2026-12-01
 
 ### Changed

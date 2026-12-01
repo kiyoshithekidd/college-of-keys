@@ -32,6 +32,11 @@
 
       <div class="tavern-scene-viewport">
         <div class="tavern-scene-stage">
+          <!-- Top-Right Corner Utility: Audio & Keys Settings Modal (#261, #263) -->
+          <button id="btn-menu-settings" type="button" class="tavern-corner-settings-btn" title="Adjust instrument tone, volume, MIDI &amp; keyboard settings">
+            &#9881; Audio &amp; Keys
+          </button>
+
           <!-- Top Branding Block -->
           <div class="tavern-title-block">
             <img src="./assets/images/logo/title-logo-crest-transparent.png" class="tavern-crest-logo-img" alt="College of Keys Crest" aria-hidden="true" decoding="async" />
@@ -51,25 +56,25 @@
           </button>
 
           <!-- Station 2: The Bookshelf: The Grimoire (Right Bookshelf) -->
-          <button id="btn-menu-grimoire" class="tavern-station-card station-bookshelf" title="Browse your spell library and imported songs">
+          <button id="btn-menu-grimoire" class="tavern-station-card station-bookshelf" title="Browse your spell library, import files, pair bundles, and transcribe songs">
             <div class="station-icon">&#128214;</div>
             <div class="station-details">
               <span class="station-badge">Arcane Bookshelf</span>
               <strong class="station-title">The Grimoire</strong>
-              <span id="menu-grimoire-summary" class="station-desc">Browse &amp; load spell scrolls</span>
+              <span id="menu-grimoire-summary" class="station-desc">Browse, import &amp; transcribe spells</span>
             </div>
             <div class="station-action-arrow">&#8594;</div>
           </button>
 
           <!-- Station 3: Notice Board: The Quest Board (Center Wall) -->
-          <button id="btn-menu-quest-board" class="tavern-station-card station-quest" title="View Daily Bounties, YouTube ML transcriber &amp; MIDI archives">
+          <button id="btn-menu-quest-board" class="tavern-station-card station-quest" title="View and complete Today's Tavern Bounties">
             <div class="station-icon">
               <img src="./assets/images/icons/bounty-seal-transparent.png" alt="" class="station-bounty-img" />
             </div>
             <div class="station-details">
               <span class="station-badge">Notice Board</span>
               <strong class="station-title">The Quest Board</strong>
-              <span id="menu-daily-bounty-summary" class="station-desc">0/3 Daily Bounties &bull; Transcriber</span>
+              <span id="menu-daily-bounty-summary" class="station-desc">0/3 Daily Bounties</span>
             </div>
             <div class="station-action-arrow">&#8594;</div>
           </button>
@@ -85,18 +90,7 @@
             <div class="station-action-arrow">&#8594;</div>
           </button>
 
-          <!-- Station 5: Tuning Corner: Audio & Settings (Right Corner Nook) -->
-          <button id="btn-menu-settings" class="tavern-station-card station-tuning" title="Adjust instrument tone, volume and keyboard settings">
-            <div class="station-icon">&#9881;</div>
-            <div class="station-details">
-              <span class="station-badge">Tuning Corner</span>
-              <strong class="station-title">Audio &amp; Keys</strong>
-              <span class="station-desc">Instrument tone, volume &amp; MIDI status</span>
-            </div>
-            <div class="station-action-arrow">&#8594;</div>
-          </button>
-
-          <!-- Center Foreground: Bard Character Spotlight (Over the Round Green Rug) -->
+          <!-- Center Foreground: Bard Character Spotlight & Surfaced Career Modes (#263) -->
           <div id="tavern-bard-card" class="tavern-bard-spotlight spotlight-collapsed" role="button" tabindex="0" title="Click to view Bardic Annals &amp; Song History">
             <div class="bard-spotlight-header">
               <div class="bard-avatar-crest">&#9830;</div>
@@ -105,14 +99,31 @@
                   <span id="menu-bard-level" class="bard-level-pill">LVL 1</span>
                   <strong id="menu-bard-title" class="menu-bard-title">Tavern Busker</strong>
                 </div>
-                <span class="menu-bard-sublabel">Click for Annals &bull; Expand for Tracks</span>
+                <span class="menu-bard-sublabel">Click for Annals &bull; Expand for XP &amp; Streak</span>
               </div>
               <div class="menu-career-xp-box">
                 <span class="bard-label">Career XP</span>
                 <strong id="menu-total-xp">0 XP</strong>
               </div>
-              <button id="btn-toggle-bard-details" type="button" class="bard-details-toggle-btn" aria-expanded="false" aria-controls="tavern-bard-details" title="Expand or collapse XP bar, Streak, Colleges &amp; Campaign">
-                &#9662; Career &amp; Tracks
+              <button id="btn-toggle-bard-details" type="button" class="bard-details-toggle-btn" aria-expanded="false" aria-controls="tavern-bard-details" title="Expand or collapse XP bar &amp; Hearthfire Streak">
+                &#9662; XP &amp; Streak
+              </button>
+            </div>
+            <div class="tavern-career-quick-row">
+              <button id="btn-menu-colleges" type="button" class="tavern-college-pill" title="Choose a Bard College Learning Track (Lore, Cadence, Revelry)">
+                <img id="menu-college-icon" src="assets/images/icons/icon-college-lore.png" alt="" class="tavern-college-pill-icon" />
+                <strong id="menu-college-name" class="tavern-college-pill-name">Choose Bard College</strong>
+                <span id="menu-college-progress" class="tavern-college-pill-cta">Tracks &rarr;</span>
+              </button>
+              <button id="btn-menu-campaign" type="button" class="tavern-college-pill tavern-campaign-pill" title="Open Campaign Map: The Ballad of the Silver Keys">
+                <img src="assets/images/icons/icon-campaign-map.png" alt="" class="tavern-college-pill-icon" />
+                <strong class="tavern-college-pill-name">Campaign Tour</strong>
+                <span id="menu-campaign-progress" class="tavern-college-pill-cta">0 / 4 &rarr;</span>
+              </button>
+              <button id="btn-menu-arcane-drills" type="button" class="tavern-college-pill tavern-drills-pill" title="Open Arcane Drills: Interactive Scales, Chords &amp; Progression Warmup Dojo">
+                <span class="tavern-college-pill-icon" aria-hidden="true">&#129355;</span>
+                <strong class="tavern-college-pill-name">Arcane Drills</strong>
+                <span class="tavern-college-pill-cta">Dojo &rarr;</span>
               </button>
             </div>
             <div id="tavern-bard-details" class="tavern-bard-details hidden">
@@ -131,21 +142,6 @@
                 <strong id="menu-streak-count" class="streak-pill-count">0-Day Streak</strong>
                 <span id="menu-streak-status" class="streak-pill-status">Light the hearth today</span>
                 <span class="streak-pill-cta">&#128197; Ledger</span>
-              </button>
-              <button id="btn-menu-colleges" type="button" class="tavern-college-pill" title="Choose a Bard College Learning Track (Lore, Cadence, Revelry)">
-                <img id="menu-college-icon" src="assets/images/icons/icon-college-lore.png" alt="" class="tavern-college-pill-icon" />
-                <strong id="menu-college-name" class="tavern-college-pill-name">Choose Bard College</strong>
-                <span id="menu-college-progress" class="tavern-college-pill-cta">Learning Tracks &rarr;</span>
-              </button>
-              <button id="btn-menu-campaign" type="button" class="tavern-college-pill tavern-campaign-pill" title="Open Campaign Map: The Ballad of the Silver Keys">
-                <img src="assets/images/icons/icon-campaign-map.png" alt="" class="tavern-college-pill-icon" />
-                <strong class="tavern-college-pill-name">Campaign Tour</strong>
-                <span id="menu-campaign-progress" class="tavern-college-pill-cta">0 / 4 Venues &rarr;</span>
-              </button>
-              <button id="btn-menu-arcane-drills" type="button" class="tavern-college-pill tavern-drills-pill" title="Open Arcane Drills: Interactive Scales, Chords &amp; Progression Warmup Dojo">
-                <span class="tavern-college-pill-icon" aria-hidden="true">&#129355;</span>
-                <strong class="tavern-college-pill-name">Arcane Drills</strong>
-                <span class="tavern-college-pill-cta">Warmup Dojo &rarr;</span>
               </button>
             </div>
           </div>
@@ -224,7 +220,7 @@
               </button>
             </div>
           </div>
-          <button id="btn-open-quest-board" class="tavern-btn btn-quest-board" title="Open The Quest Board: Paste a YouTube URL to transcribe into MIDI or browse BitMIDI, VGMusic & YouTube">
+          <button id="btn-open-quest-board" class="tavern-btn btn-quest-board" title="Open The Quest Board: Daily Tavern Bounties">
             &#128302; Quest Board
           </button>
           <input id="midi-file-input" type="file" accept=".mid,.midi,.xml,.musicxml,.mxl,.txt,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" hidden />
@@ -267,13 +263,18 @@
         </button>
       </aside>
 
-      <!-- Right: Compact MIDI Status Pill & Audio/Keys Settings Popover -->
+      <!-- Right: Live MIDI Diagnostics, Status Pill & Audio/Keys Modal Trigger -->
       <div class="hud-controls">
-        <!-- Issue #41: Background Quest Board Job Status Pill -->
-        <button id="hud-quest-bg-pill" type="button" class="status-pill hud-quest-bg-pill hidden" title="Quest Board background transcription / stem separation progress (Click to open Quest Board)">
+        <!-- Issue #41: Background Grimoire Transcription Job Status Pill -->
+        <button id="hud-quest-bg-pill" type="button" class="status-pill hud-quest-bg-pill hidden" title="Background transcription / stem separation progress (Click to open Grimoire Transcriber)">
           <span class="status-dot quest-bg-dot"></span>
-          <span id="hud-quest-bg-text">Quest: 0%</span>
+          <span id="hud-quest-bg-text">Craft: 0%</span>
         </button>
+
+        <div id="sustain-pill" class="status-pill hud-live-diag-pill" title="Sustain Pedal (CC 64) live state">
+          <span>CC64:</span> <strong id="sustain-state">OFF</strong>
+        </div>
+        <div id="active-notes-display" class="status-pill hud-live-diag-pill hud-active-glyphs-pill" title="Live pressed MIDI / QWERTY notes">Strike a key...</div>
 
         <div id="midi-status-pill" class="status-pill status-waiting" title="Physical Web MIDI Controller Status">
           <span class="status-dot"></span>
@@ -281,281 +282,9 @@
           <button id="btn-rescan-midi" class="btn-icon" title="Rescan MIDI Devices" aria-label="Rescan MIDI Devices">&#8635;</button>
         </div>
 
-        <div class="popover-anchor">
-          <button id="btn-toggle-settings" class="tavern-btn btn-settings-gear" aria-expanded="false" title="Audio Tone, Volume, Note Speed, Highway Track & QWERTY Key Settings">
-            &#9881; Audio &amp; Keys
-          </button>
-
-          <!-- Floating Audio, Track & Keyboard Settings Popover -->
-          <div id="settings-popover" class="conservatory-popover hidden" role="dialog" aria-label="Audio & Keyboard Settings">
-            <div class="popover-header">
-              <strong>&#9881; Conservatory Audio &amp; Keyboard Setup</strong>
-              <button id="btn-close-settings" class="btn-icon" title="Close Settings" aria-label="Close Audio & Keyboard Settings">&#10005;</button>
-            </div>
-
-            <div class="popover-grid">
-              <div class="popover-row">
-                <label for="synth-preset">Instrument Tone</label>
-                <select id="synth-preset" class="tavern-select">
-                  <option value="grand">Tavern Grand Piano</option>
-                  <option value="harp">Arcane Lute-Harp</option>
-                  <option value="organ">Cathedral Pipe Organ</option>
-                  <option value="warm">Eldritch Warm Pad</option>
-                </select>
-              </div>
-
-              <div class="popover-row">
-                <label for="master-volume">Master Volume</label>
-                <input id="master-volume" type="range" min="-30" max="6" value="-2" step="1" class="tavern-slider" />
-              </div>
-
-              <div class="popover-row">
-                <label for="highway-scroll-speed-slider" title="Visual falling-note speed (0.5x–2.5x), independent of song audio tempo">Highway Scroll Speed</label>
-                <div class="popover-slider-wrap">
-                  <input id="highway-scroll-speed-slider" type="range" min="0.5" max="2.5" value="1.0" step="0.1" class="tavern-slider" />
-                  <strong id="highway-scroll-speed-value" class="popover-readout">1.0x</strong>
-                </div>
-              </div>
-
-              <div class="popover-row">
-                <label for="falling-note-labels-select" title="Show note names, scale degrees (1–7), or no text on falling highway blocks">Falling Note Labels</label>
-                <select id="falling-note-labels-select" class="tavern-select">
-                  <option value="notes" selected>Note Names (Default)</option>
-                  <option value="degrees">Scale Degrees (1&ndash;7)</option>
-                  <option value="off">Off (Clean Blocks)</option>
-                </select>
-              </div>
-
-              <div class="popover-row">
-                <label for="toggle-sustain-lane" title="Show MIDI Sustain Pedal (CC 64) hold ribbon and live pedal indicator on the highway">Sustain Pedal Lane (CC 64)</label>
-                <input id="toggle-sustain-lane" type="checkbox" class="tavern-checkbox" checked />
-              </div>
-
-              <div class="popover-row">
-                <label for="toggle-count-in" title="Play a 1-bar audible metronome count-in before Beat 1">Count-In (1 Bar)</label>
-                <input id="toggle-count-in" type="checkbox" class="tavern-checkbox" />
-              </div>
-
-              <div class="popover-row">
-                <label for="toggle-metronome-click" title="Play an audible beat click during playback">Metronome Click</label>
-                <input id="toggle-metronome-click" type="checkbox" class="tavern-checkbox" />
-              </div>
-
-              <div class="popover-row">
-                <label for="toggle-loudness-norm" title="Automatically balance quiet and loud backing tracks to -14 LUFS">Auto-Normalize Loudness (-14 LUFS)</label>
-                <input id="toggle-loudness-norm" type="checkbox" class="tavern-checkbox" checked />
-              </div>
-
-              <div class="popover-row">
-                <label for="playable-track-select">Highway MIDI Track</label>
-                <select id="playable-track-select" class="tavern-select" disabled>
-                  <option value="auto-piano">No Spell Loaded</option>
-                </select>
-              </div>
-
-              <!-- Issue #42 & #43: Plug-In External Instrument Input & Rig Selector -->
-              <div class="popover-divider"></div>
-              <div class="popover-row popover-row-stack instrument-rig-section" id="instrument-rig-section">
-                <div class="popover-row-inline">
-                  <label for="input-source-mode-select" title="Choose which physical instrument or controller you are plugging in to play the active Highway">&#128268; Plug-In Instrument Input</label>
-                  <span id="live-pitch-tuner-pill" class="status-pill live-pitch-tuner-pill" title="Live detected incoming note / pitch / drum hit">
-                    <strong id="live-pitch-tuner-text">&mdash;</strong>
-                  </span>
-                </div>
-                <select id="input-source-mode-select" class="tavern-select">
-                  <option value="midi-piano" selected>&#127929; MIDI Keyboard / Synth (Ch 1&ndash;16)</option>
-                  <option value="vocal-mic">&#127908; Vocal Microphone (Karaoke / Spell-Singing)</option>
-                  <option value="midi-edrums">&#129345; Electronic Drum Kit / MIDI Pads (GM Drums)</option>
-                  <option value="audio-pitch">&#127928; Audio Interface Line-In (Guitar / Bass)</option>
-                  <option value="audio-drums">&#127897; Acoustic Drum / Tap Mic (Kick / Snare / Hat)</option>
-                  <option value="gamepad">&#127918; Rock Band / USB Gamepad Controller</option>
-                </select>
-
-                <!-- Issue #124: Mic / Headphone Speaker Bleed Guard Banner -->
-                <div id="mic-bleed-guard-banner" class="mic-bleed-guard-banner hidden" role="status" aria-live="polite"></div>
-
-                <!-- MIDI Device & Channel Routing (Shown for midi-piano and midi-edrums) -->
-                <div id="midi-input-routing-rows" class="instrument-sub-rows">
-                  <div class="popover-row-inline">
-                    <label for="midi-device-select">MIDI Device</label>
-                    <select id="midi-device-select" class="tavern-select">
-                      <option value="all" selected>All Connected MIDI Inputs</option>
-                    </select>
-                  </div>
-                  <div class="popover-row-inline">
-                    <label for="midi-channel-select" title="Filter incoming MIDI messages to a specific channel, or include Channel 10 for E-Drums">MIDI Channel</label>
-                    <select id="midi-channel-select" class="tavern-select">
-                      <option value="all-melodic" selected>Ch 1&ndash;9, 11&ndash;16 (Ignore Ch 10 Drums)</option>
-                      <option value="all-including-drums">All Channels 1&ndash;16 (Include Ch 10 Drums)</option>
-                      <option value="9">Channel 10 Only (GM Drum Kit)</option>
-                      <option value="0">Channel 1</option>
-                      <option value="1">Channel 2</option>
-                      <option value="2">Channel 3</option>
-                      <option value="3">Channel 4</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Issue #180: Web MIDI Output Pass-Through to Hardware Digital Piano -->
-                <div id="midi-output-routing-rows" class="instrument-sub-rows">
-                  <div class="popover-row-inline">
-                    <label for="midi-output-device-select" title="Route College of Keys auto-played accompaniment and previews to a connected hardware digital piano">MIDI Output</label>
-                    <select id="midi-output-device-select" class="tavern-select">
-                      <option value="none" selected>Internal Synth (Default)</option>
-                    </select>
-                  </div>
-                  <div class="popover-row-inline">
-                    <label for="midi-output-channel-select" title="MIDI Output Channel (1-16)">Out Channel</label>
-                    <select id="midi-output-channel-select" class="tavern-select">
-                      <option value="0" selected>Channel 1</option>
-                      <option value="1">Channel 2</option>
-                      <option value="2">Channel 3</option>
-                      <option value="3">Channel 4</option>
-                      <option value="4">Channel 5</option>
-                      <option value="5">Channel 6</option>
-                      <option value="6">Channel 7</option>
-                      <option value="7">Channel 8</option>
-                      <option value="8">Channel 9</option>
-                      <option value="9">Channel 10</option>
-                      <option value="10">Channel 11</option>
-                      <option value="11">Channel 12</option>
-                      <option value="12">Channel 13</option>
-                      <option value="13">Channel 14</option>
-                      <option value="14">Channel 15</option>
-                      <option value="15">Channel 16</option>
-                    </select>
-                  </div>
-                  <div class="popover-row-inline">
-                    <label class="checkbox-inline-label" title="Mute internal Tone.js piano synth while hardware MIDI Output is active to prevent double-triggering">
-                      <input id="midi-output-mute-local" type="checkbox" checked />
-                      Mute Local Piano Synth
-                    </label>
-                    <button id="btn-midi-output-panic" type="button" class="btn-mini-sim" title="Send All Notes Off (CC 123) and Sustain Off (CC 64) to hardware MIDI Output">
-                      &#128263; Panic
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Audio Interface / Line-In / Microphone Pitch & Onset Rig (Shown for audio-pitch and audio-drums) -->
-                <div id="audio-input-routing-rows" class="instrument-sub-rows hidden">
-                  <div class="popover-row-inline">
-                    <label for="audio-input-device-select">Audio Input / Line-In</label>
-                    <select id="audio-input-device-select" class="tavern-select">
-                      <option value="default" selected>Default Audio Interface / Mic</option>
-                    </select>
-                  </div>
-                  <div class="popover-row-inline">
-                    <label for="audio-input-gate-slider" title="Noise gate threshold for Guitar/Bass line-in or Microphone pitch detection">Input Gate</label>
-                    <input id="audio-input-gate-slider" type="range" min="5" max="100" value="18" step="1" class="tavern-slider" />
-                    <button id="btn-toggle-audio-input" type="button" class="btn-mini-sim" title="Start or stop real-time audio pitch / drum onset listening">
-                      &#127908; Enable Line-In / Mic
-                    </button>
-                  </div>
-                  <div class="audio-input-meter-track" title="Live Line-In / Microphone Signal Level">
-                    <div id="audio-input-meter-fill" class="audio-input-meter-fill" style="width: 0%;"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="popover-divider"></div>
-
-              <div class="popover-row">
-                <label for="toggle-midi-cleanup" title="Snap micro-jittered chord onsets (&le;26ms), drop ghost glitches, and cap runaway sustains on both hands">Clean Playable Notes</label>
-                <input id="toggle-midi-cleanup" type="checkbox" class="tavern-checkbox" checked />
-              </div>
-
-              <div class="popover-row">
-                <label for="toggle-chord-banner" title="Show live chord symbol &amp; next-chord preview pill above the Spell Highway">Live Chord Banner</label>
-                <input id="toggle-chord-banner" type="checkbox" class="tavern-checkbox" checked />
-              </div>
-
-              <div class="popover-row">
-                <label for="crowd-fail-policy-select" title="What happens in Rhythm/Arcade mode if the Tavern Crowd boos you off stage after a miss-streak warning">On Crowd Boo-Off</label>
-                <select id="crowd-fail-policy-select" class="tavern-select">
-                  <option value="end" selected>End Song (Default)</option>
-                  <option value="continue">Continue Playing</option>
-                </select>
-              </div>
-
-              <div class="popover-row popover-row-stack">
-                <div class="popover-row-inline">
-                  <span title="Non-destructively transpose playable &amp; backing MIDI notes (-12 to +12 semitones) per song">Capo / Transpose</span>
-                  <div class="capo-stepper-controls">
-                    <button id="btn-capo-oct-down" type="button" class="btn-icon capo-step-btn" title="Shift -1 Octave (-12 st)">-1 Oct</button>
-                    <button id="btn-capo-semi-down" type="button" class="btn-icon capo-step-btn" title="Transpose -1 Semitone">-1</button>
-                    <strong id="capo-transpose-value" class="capo-value-readout">0 st</strong>
-                    <button id="btn-capo-semi-up" type="button" class="btn-icon capo-step-btn" title="Transpose +1 Semitone">+1</button>
-                    <button id="btn-capo-oct-up" type="button" class="btn-icon capo-step-btn" title="Shift +1 Octave (+12 st)">+1 Oct</button>
-                    <button id="btn-capo-reset" type="button" class="btn-icon" title="Reset Transpose to 0 st" aria-label="Reset Transpose">&#8634;</button>
-                  </div>
-                </div>
-                <div id="capo-audio-warning" class="capo-audio-warning hidden" role="status">
-                  Backing audio is unmuted &amp; remains in original key; mute Backing Audio or use &plusmn;12 st to match pitch.
-                </div>
-              </div>
-
-              <div id="settings-sync-row" class="popover-row hidden">
-                <span>Backing Audio Sync</span>
-                <button id="btn-settings-open-sync" type="button" class="btn-mini-sim" title="Calibrate Backing Audio Start Offset &amp; Tempo Drift">
-                  &#127911; Audio Sync
-                </button>
-              </div>
-
-              <div class="popover-row popover-row-stack">
-                <div class="popover-row-inline">
-                  <label for="input-latency-slider" title="Compensate for Bluetooth/OS audio output delay in Arcade and Rhythm modes (-150 to +150 ms)">Input Latency</label>
-                  <div class="latency-controls-inline">
-                    <strong id="input-latency-value" class="latency-value-readout">0 ms</strong>
-                    <button id="btn-latency-reset" type="button" class="btn-icon" title="Reset Input Latency to 0 ms" aria-label="Reset Input Latency">&#8634;</button>
-                  </div>
-                </div>
-                <input id="input-latency-slider" type="range" min="-150" max="150" value="0" step="5" class="tavern-slider" aria-label="Global input latency offset in milliseconds" />
-                <div class="latency-wizard-row">
-                  <button id="btn-latency-wizard" type="button" class="btn-mini-sim" title="Play 5 quarter-note clicks and tap Space or any key on beats 2-5 to auto-calibrate latency">
-                    &#127919; Tap Wizard (5 Beats)
-                  </button>
-                  <span id="latency-wizard-status" class="latency-wizard-status hidden" aria-live="polite"></span>
-                </div>
-              </div>
-
-              <div class="popover-divider"></div>
-
-              <div class="popover-row">
-                <span>QWERTY Range (<code>Z</code> / <code>X</code>)</span>
-                <div id="qwerty-pill" class="status-pill" title="PC Keyboard Piano Range (A..; keys). Press Z or X to shift octaves down/up.">
-                  <button id="btn-qwerty-down" class="btn-icon" title="Shift QWERTY Octave Down (Z)">Z &#9664;</button>
-                  <strong id="qwerty-octave-label">C4&ndash;E5</strong>
-                  <button id="btn-qwerty-up" class="btn-icon" title="Shift QWERTY Octave Up (X)">&#9654; X</button>
-                </div>
-              </div>
-
-              <div class="popover-row">
-                <label for="toggle-qwerty-labels">Show <code>[A]&ndash;[;]</code> Key Labels</label>
-                <input id="toggle-qwerty-labels" type="checkbox" class="tavern-checkbox" checked />
-              </div>
-
-              <div class="popover-row">
-                <span>Sustain Pedal (CC 64)</span>
-                <div id="sustain-pill" class="status-pill">
-                  <strong id="sustain-state">OFF</strong>
-                </div>
-              </div>
-
-              <div class="popover-row">
-                <span>Active Glyphs</span>
-                <div id="active-notes-display" class="readout-value">Strike a key...</div>
-              </div>
-
-              <div class="popover-divider"></div>
-              <div class="popover-row">
-                <span title="Export or restore your Bard XP, Hall of Legends records, song stats, bundles, setlists &amp; settings">Bard Save Backup</span>
-                <div class="save-backup-actions">
-                  <button id="btn-export-save-backup" type="button" class="btn-mini-sim" title="Export all player progress &amp; settings to a single .json file">&#128190; Export Save</button>
-                  <button id="btn-import-save-backup" type="button" class="btn-mini-sim" title="Restore player progress from a .json backup (creates a safety backup first)">&#128194; Import Save</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <button id="btn-toggle-settings" type="button" class="tavern-btn btn-settings-gear" aria-haspopup="dialog" title="Audio Tone, Volume, Note Speed, MIDI &amp; Keyboard Settings">
+          &#9881; Audio &amp; Keys
+        </button>
       </div>
     </header>
 
@@ -838,14 +567,16 @@
         </button>
       </div>
 
-      <!-- Right: Wait Mode, Unified 1-Click Practice Mode Selector, Backing Band & Tempo -->
+      <!-- Right: Wait/Rhythm Mode Toggle, Unified 1-Click Practice Mode Selector, Backing Band & Tempo -->
       <div class="highway-routing-controls">
-        <button id="btn-wait-mode" class="tavern-btn btn-wait-active" title="Wait Mode pauses falling notes at the strike line until you play the required pitch(es), with 100ms chord roll forgiveness">
-          &#9203; Wait: <span id="wait-mode-state">ON</span>
-        </button>
-        <button id="btn-rhythm-mode" type="button" class="tavern-btn btn-rhythm-mode" aria-pressed="false" title="Rhythm Practice Mode: notes fall continuously in time with Perfect / Great / Good timing judgment">
-          &#129345; Rhythm: <span id="rhythm-mode-state">OFF</span>
-        </button>
+        <div id="practice-play-mode-segmented" class="view-mode-segmented practice-mode-segmented" role="group" aria-label="Practice timing mode">
+          <button id="btn-wait-mode" type="button" class="view-mode-btn btn-wait-active" title="Wait Mode pauses falling notes at the strike line until you play the required pitch(es), with 100ms chord roll forgiveness">
+            &#9203; Wait <span id="wait-mode-state" class="sr-only">ON</span>
+          </button>
+          <button id="btn-rhythm-mode" type="button" class="view-mode-btn" aria-pressed="false" title="Rhythm Practice Mode: notes fall continuously in time with Perfect / Great / Good timing judgment">
+            &#129345; Rhythm <span id="rhythm-mode-state" class="sr-only">OFF</span>
+          </button>
+        </div>
 
         <!-- Issue #42: Multi-Instrument Highway Selector -->
         <div class="control-group" title="Switch which instrument's notes fall on the 61-key Spell Highway and auto-mute its stem for live play-along">
@@ -1466,19 +1197,19 @@
       </div>
     </div>
 
-    <!-- Phase 9 & Issue #76: "The Quest Board" (Clean Song Bundles, YouTube-to-MIDI Sourcing & External Archives) -->
+    <!-- Phase 9 & Issue #260: "The Quest Board" (Focused Daily Bounties Notice Board) -->
     <div id="quest-board-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quest-board-title">
-      <div class="quest-board-card">
+      <div class="quest-board-card quest-bounties-only-card">
         <div class="quest-modal-top-bar">
           <div>
-            <div class="modal-header-ornament">&#9830; BARDIC SOURCING, SONG BUNDLES &amp; TRANSCRIPTION &#9830;</div>
+            <div class="modal-header-ornament">&#9830; TAVERN NOTICE BOARD &bull; DAILY BOUNTIES &#9830;</div>
             <h2 id="quest-board-title" class="modal-main-title">&#128302; The Quest Board</h2>
-            <p class="modal-song-subtitle">Pair clean MIDI/sheet notes with YouTube or local backing audio, or run AI audio-to-MIDI</p>
+            <p class="modal-song-subtitle">Complete today&rsquo;s tavern bounties for bonus XP &amp; Bardic Inspiration</p>
           </div>
           <button id="btn-close-quest-board" class="btn-icon quest-close-btn" title="Close The Quest Board" aria-label="Close The Quest Board">&#10005;</button>
         </div>
 
-        <!-- Issue #53 & #76: Collapsible Today's Tavern Bounties (Daily Quest System) -->
+        <!-- Issue #53 & #76: Today's Tavern Bounties (Daily Quest System) -->
         <div id="quest-bounties-section" class="quest-section-box quest-bounties-section">
           <div class="quest-section-header quest-bounties-header-bar">
             <button id="btn-toggle-quest-bounties" type="button" class="btn-bounties-accordion" aria-expanded="true" aria-controls="daily-bounties-collapsible-wrap" title="Expand or collapse Today's Tavern Bounties">
@@ -1498,8 +1229,31 @@
           </div>
         </div>
 
+        <div class="modal-actions quest-footer-actions">
+          <button id="btn-quest-close-bottom" class="tavern-btn tavern-btn-primary">&#128220; Return</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Issue #260: Grimoire Song Sourcing & Crafting Modal (Clean Song Bundles, AI Transcribe & Archives) -->
+    <div id="grimoire-sourcing-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="grimoire-sourcing-title">
+      <div class="quest-board-card grimoire-sourcing-card">
+        <div class="quest-modal-top-bar">
+          <div>
+            <div class="modal-header-ornament">&#9830; GRIMOIRE SPELLCRAFT &amp; SONG SOURCING &#9830;</div>
+            <h2 id="grimoire-sourcing-title" class="modal-main-title">&#10024; Add &amp; Craft Spell</h2>
+            <p class="modal-song-subtitle">Import local files, pair clean MIDI/sheet notes with audio, or transcribe YouTube/audio</p>
+          </div>
+          <div class="sourcing-header-actions">
+            <button id="btn-sourcing-import-file" type="button" class="tavern-btn tavern-btn-primary" title="Import a .mid, .musicxml, .xml, .mxl, .txt, or PDF/image file directly">
+              &#128220; Import Local File
+            </button>
+            <button id="btn-close-grimoire-sourcing" type="button" class="btn-icon quest-close-btn" title="Close Add &amp; Craft Spell" aria-label="Close Add &amp; Craft Spell">&#10005;</button>
+          </div>
+        </div>
+
         <!-- Issue #76: 2-Tab Mode Switcher -->
-        <div class="quest-tabs-bar" role="tablist" aria-label="Quest Board Workflows">
+        <div class="quest-tabs-bar" role="tablist" aria-label="Grimoire Sourcing Workflows">
           <button id="btn-quest-tab-bundle" type="button" class="quest-tab-btn active" role="tab" aria-selected="true" aria-controls="quest-tab-panel-bundle">
             &#128279; Clean Song Bundle <span class="quest-tab-pill">MIDI / Sheet + Audio</span>
           </button>
@@ -1786,7 +1540,309 @@
 
         <div class="modal-actions quest-footer-actions">
           <button id="btn-quest-open-imports" class="tavern-btn btn-gold-outline">&#128194; Open ./Imports Folder</button>
-          <button id="btn-quest-close-bottom" class="tavern-btn tavern-btn-primary">&#128220; Return to Conservatory</button>
+          <button id="btn-sourcing-close-bottom" type="button" class="tavern-btn tavern-btn-primary">&#128220; Return</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Issue #261: Centered 4-Tab Conservatory Audio & Keyboard Settings Modal -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-card settings-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-left">
+            <div class="arcane-crest">&#9881;</div>
+            <div>
+              <h2 id="settings-modal-title" class="modal-title">Audio &amp; Keys Setup</h2>
+              <p class="modal-subtitle">Instrument tone, MIDI routing, highway display &amp; save backups</p>
+            </div>
+          </div>
+          <button id="btn-close-settings" type="button" class="btn-icon" title="Close Settings (Esc)" aria-label="Close Audio &amp; Keyboard Settings">&#10005;</button>
+        </div>
+
+        <div class="settings-tabs-bar" role="tablist" aria-label="Settings Categories">
+          <button id="btn-settings-tab-audio" type="button" class="settings-tab-btn active" role="tab" aria-selected="true" aria-controls="settings-tab-panel-audio" data-settings-tab="audio">
+            &#127929; Audio &amp; Synth
+          </button>
+          <button id="btn-settings-tab-midi" type="button" class="settings-tab-btn" role="tab" aria-selected="false" aria-controls="settings-tab-panel-midi" data-settings-tab="midi">
+            &#128268; MIDI &amp; Instruments
+          </button>
+          <button id="btn-settings-tab-highway" type="button" class="settings-tab-btn" role="tab" aria-selected="false" aria-controls="settings-tab-panel-highway" data-settings-tab="highway">
+            &#127932; Highway &amp; Gameplay
+          </button>
+          <button id="btn-settings-tab-data" type="button" class="settings-tab-btn" role="tab" aria-selected="false" aria-controls="settings-tab-panel-data" data-settings-tab="data">
+            &#128190; Save &amp; Data
+          </button>
+        </div>
+
+        <!-- TAB 1: Audio & Synth -->
+        <div id="settings-tab-panel-audio" class="settings-tab-panel" role="tabpanel" aria-labelledby="btn-settings-tab-audio">
+          <div class="popover-grid">
+            <div class="popover-row">
+              <label for="synth-preset">Instrument Tone</label>
+              <select id="synth-preset" class="tavern-select">
+                <option value="grand">Tavern Grand Piano</option>
+                <option value="harp">Arcane Lute-Harp</option>
+                <option value="organ">Cathedral Pipe Organ</option>
+                <option value="warm">Eldritch Warm Pad</option>
+              </select>
+            </div>
+
+            <div class="popover-row">
+              <label for="master-volume">Master Volume</label>
+              <input id="master-volume" type="range" min="-30" max="6" value="-2" step="1" class="tavern-slider" />
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-loudness-norm" title="Automatically balance quiet and loud backing tracks to -14 LUFS">Auto-Normalize Loudness (-14 LUFS)</label>
+              <input id="toggle-loudness-norm" type="checkbox" class="tavern-checkbox" checked />
+            </div>
+
+            <div id="settings-sync-row" class="popover-row hidden">
+              <span>Backing Audio Sync</span>
+              <button id="btn-settings-open-sync" type="button" class="btn-mini-sim" title="Calibrate Backing Audio Start Offset &amp; Tempo Drift">
+                &#127911; Audio Sync
+              </button>
+            </div>
+
+            <div class="popover-divider"></div>
+
+            <div class="popover-row popover-row-stack">
+              <div class="popover-row-inline">
+                <label for="input-latency-slider" title="Compensate for Bluetooth/OS audio output delay in Arcade and Rhythm modes (-150 to +150 ms)">Input Latency</label>
+                <div class="latency-controls-inline">
+                  <strong id="input-latency-value" class="latency-value-readout">0 ms</strong>
+                  <button id="btn-latency-reset" type="button" class="btn-icon" title="Reset Input Latency to 0 ms" aria-label="Reset Input Latency">&#8634;</button>
+                </div>
+              </div>
+              <input id="input-latency-slider" type="range" min="-150" max="150" value="0" step="5" class="tavern-slider" aria-label="Global input latency offset in milliseconds" />
+              <div class="latency-wizard-row">
+                <button id="btn-latency-wizard" type="button" class="btn-mini-sim" title="Play 5 quarter-note clicks and tap Space or any key on beats 2-5 to auto-calibrate latency">
+                  &#127919; Tap Wizard (5 Beats)
+                </button>
+                <span id="latency-wizard-status" class="latency-wizard-status hidden" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MIDI & Instruments -->
+        <div id="settings-tab-panel-midi" class="settings-tab-panel hidden" role="tabpanel" aria-labelledby="btn-settings-tab-midi">
+          <div class="popover-grid">
+            <!-- Issue #42 & #43: Plug-In External Instrument Input & Rig Selector -->
+            <div class="popover-row popover-row-stack instrument-rig-section" id="instrument-rig-section">
+              <div class="popover-row-inline">
+                <label for="input-source-mode-select" title="Choose which physical instrument or controller you are plugging in to play the active Highway">&#128268; Plug-In Instrument Input</label>
+                <span id="live-pitch-tuner-pill" class="status-pill live-pitch-tuner-pill" title="Live detected incoming note / pitch / drum hit">
+                  <strong id="live-pitch-tuner-text">&mdash;</strong>
+                </span>
+              </div>
+              <select id="input-source-mode-select" class="tavern-select">
+                <option value="midi-piano" selected>&#127929; MIDI Keyboard / Synth (Ch 1&ndash;16)</option>
+                <option value="vocal-mic">&#127908; Vocal Microphone (Karaoke / Spell-Singing)</option>
+                <option value="midi-edrums">&#129345; Electronic Drum Kit / MIDI Pads (GM Drums)</option>
+                <option value="audio-pitch">&#127928; Audio Interface Line-In (Guitar / Bass)</option>
+                <option value="audio-drums">&#127897; Acoustic Drum / Tap Mic (Kick / Snare / Hat)</option>
+                <option value="gamepad">&#127918; Rock Band / USB Gamepad Controller</option>
+              </select>
+
+              <!-- Issue #124: Mic / Headphone Speaker Bleed Guard Banner -->
+              <div id="mic-bleed-guard-banner" class="mic-bleed-guard-banner hidden" role="status" aria-live="polite"></div>
+
+              <!-- MIDI Device & Channel Routing (Shown for midi-piano and midi-edrums) -->
+              <div id="midi-input-routing-rows" class="instrument-sub-rows">
+                <div class="popover-row-inline">
+                  <label for="midi-device-select">MIDI Device</label>
+                  <select id="midi-device-select" class="tavern-select">
+                    <option value="all" selected>All Connected MIDI Inputs</option>
+                  </select>
+                </div>
+                <div class="popover-row-inline">
+                  <label for="midi-channel-select" title="Filter incoming MIDI messages to a specific channel, or include Channel 10 for E-Drums">MIDI Channel</label>
+                  <select id="midi-channel-select" class="tavern-select">
+                    <option value="all-melodic" selected>Ch 1&ndash;9, 11&ndash;16 (Ignore Ch 10 Drums)</option>
+                    <option value="all-including-drums">All Channels 1&ndash;16 (Include Ch 10 Drums)</option>
+                    <option value="9">Channel 10 Only (GM Drum Kit)</option>
+                    <option value="0">Channel 1</option>
+                    <option value="1">Channel 2</option>
+                    <option value="2">Channel 3</option>
+                    <option value="3">Channel 4</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Issue #180: Web MIDI Output Pass-Through to Hardware Digital Piano -->
+              <div id="midi-output-routing-rows" class="instrument-sub-rows">
+                <div class="popover-row-inline">
+                  <label for="midi-output-device-select" title="Route College of Keys auto-played accompaniment and previews to a connected hardware digital piano">MIDI Output</label>
+                  <select id="midi-output-device-select" class="tavern-select">
+                    <option value="none" selected>Internal Synth (Default)</option>
+                  </select>
+                </div>
+                <div class="popover-row-inline">
+                  <label for="midi-output-channel-select" title="MIDI Output Channel (1-16)">Out Channel</label>
+                  <select id="midi-output-channel-select" class="tavern-select">
+                    <option value="0" selected>Channel 1</option>
+                    <option value="1">Channel 2</option>
+                    <option value="2">Channel 3</option>
+                    <option value="3">Channel 4</option>
+                    <option value="4">Channel 5</option>
+                    <option value="5">Channel 6</option>
+                    <option value="6">Channel 7</option>
+                    <option value="7">Channel 8</option>
+                    <option value="8">Channel 9</option>
+                    <option value="9">Channel 10</option>
+                    <option value="10">Channel 11</option>
+                    <option value="11">Channel 12</option>
+                    <option value="12">Channel 13</option>
+                    <option value="13">Channel 14</option>
+                    <option value="14">Channel 15</option>
+                    <option value="15">Channel 16</option>
+                  </select>
+                </div>
+                <div class="popover-row-inline">
+                  <label class="checkbox-inline-label" title="Mute internal Tone.js piano synth while hardware MIDI Output is active to prevent double-triggering">
+                    <input id="midi-output-mute-local" type="checkbox" checked />
+                    Mute Local Piano Synth
+                  </label>
+                  <button id="btn-midi-output-panic" type="button" class="btn-mini-sim" title="Send All Notes Off (CC 123) and Sustain Off (CC 64) to hardware MIDI Output">
+                    &#128263; Panic
+                  </button>
+                </div>
+              </div>
+
+              <!-- Audio Interface / Line-In / Microphone Pitch & Onset Rig (Shown for audio-pitch and audio-drums) -->
+              <div id="audio-input-routing-rows" class="instrument-sub-rows hidden">
+                <div class="popover-row-inline">
+                  <label for="audio-input-device-select">Audio Input / Line-In</label>
+                  <select id="audio-input-device-select" class="tavern-select">
+                    <option value="default" selected>Default Audio Interface / Mic</option>
+                  </select>
+                </div>
+                <div class="popover-row-inline">
+                  <label for="audio-input-gate-slider" title="Noise gate threshold for Guitar/Bass line-in or Microphone pitch detection">Input Gate</label>
+                  <input id="audio-input-gate-slider" type="range" min="5" max="100" value="18" step="1" class="tavern-slider" />
+                  <button id="btn-toggle-audio-input" type="button" class="btn-mini-sim" title="Start or stop real-time audio pitch / drum onset listening">
+                    &#127908; Enable Line-In / Mic
+                  </button>
+                </div>
+                <div class="audio-input-meter-track" title="Live Line-In / Microphone Signal Level">
+                  <div id="audio-input-meter-fill" class="audio-input-meter-fill" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="popover-divider"></div>
+
+            <div class="popover-row">
+              <span>QWERTY Range (<code>Z</code> / <code>X</code>)</span>
+              <div id="qwerty-pill" class="status-pill" title="PC Keyboard Piano Range (A..; keys). Press Z or X to shift octaves down/up.">
+                <button id="btn-qwerty-down" class="btn-icon" title="Shift QWERTY Octave Down (Z)">Z &#9664;</button>
+                <strong id="qwerty-octave-label">C4&ndash;E5</strong>
+                <button id="btn-qwerty-up" class="btn-icon" title="Shift QWERTY Octave Up (X)">&#9654; X</button>
+              </div>
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-qwerty-labels">Show <code>[A]&ndash;[;]</code> Key Labels</label>
+              <input id="toggle-qwerty-labels" type="checkbox" class="tavern-checkbox" checked />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Highway & Gameplay -->
+        <div id="settings-tab-panel-highway" class="settings-tab-panel hidden" role="tabpanel" aria-labelledby="btn-settings-tab-highway">
+          <div class="popover-grid">
+            <div class="popover-row">
+              <label for="highway-scroll-speed-slider" title="Visual falling-note speed (0.5x–2.5x), independent of song audio tempo">Highway Scroll Speed</label>
+              <div class="popover-slider-wrap">
+                <input id="highway-scroll-speed-slider" type="range" min="0.5" max="2.5" value="1.0" step="0.1" class="tavern-slider" />
+                <strong id="highway-scroll-speed-value" class="popover-readout">1.0x</strong>
+              </div>
+            </div>
+
+            <div class="popover-row">
+              <label for="falling-note-labels-select" title="Show note names, scale degrees (1–7), or no text on falling highway blocks">Falling Note Labels</label>
+              <select id="falling-note-labels-select" class="tavern-select">
+                <option value="notes" selected>Note Names (Default)</option>
+                <option value="degrees">Scale Degrees (1&ndash;7)</option>
+                <option value="off">Off (Clean Blocks)</option>
+              </select>
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-sustain-lane" title="Show MIDI Sustain Pedal (CC 64) hold ribbon and live pedal indicator on the highway">Sustain Pedal Lane (CC 64)</label>
+              <input id="toggle-sustain-lane" type="checkbox" class="tavern-checkbox" checked />
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-count-in" title="Play a 1-bar audible metronome count-in before Beat 1">Count-In (1 Bar)</label>
+              <input id="toggle-count-in" type="checkbox" class="tavern-checkbox" />
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-metronome-click" title="Play an audible beat click during playback">Metronome Click</label>
+              <input id="toggle-metronome-click" type="checkbox" class="tavern-checkbox" />
+            </div>
+
+            <div class="popover-row">
+              <label for="playable-track-select">Highway MIDI Track</label>
+              <select id="playable-track-select" class="tavern-select" disabled>
+                <option value="auto-piano">No Spell Loaded</option>
+              </select>
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-midi-cleanup" title="Snap micro-jittered chord onsets (&le;26ms), drop ghost glitches, and cap runaway sustains on both hands">Clean Playable Notes</label>
+              <input id="toggle-midi-cleanup" type="checkbox" class="tavern-checkbox" checked />
+            </div>
+
+            <div class="popover-row">
+              <label for="toggle-chord-banner" title="Show live chord symbol &amp; next-chord preview pill above the Spell Highway">Live Chord Banner</label>
+              <input id="toggle-chord-banner" type="checkbox" class="tavern-checkbox" checked />
+            </div>
+
+            <div class="popover-row">
+              <label for="crowd-fail-policy-select" title="What happens in Rhythm/Arcade mode if the Tavern Crowd boos you off stage after a miss-streak warning">On Crowd Boo-Off</label>
+              <select id="crowd-fail-policy-select" class="tavern-select">
+                <option value="end" selected>End Song (Default)</option>
+                <option value="continue">Continue Playing</option>
+              </select>
+            </div>
+
+            <div class="popover-row popover-row-stack">
+              <div class="popover-row-inline">
+                <span title="Non-destructively transpose playable &amp; backing MIDI notes (-12 to +12 semitones) per song">Capo / Transpose</span>
+                <div class="capo-stepper-controls">
+                  <button id="btn-capo-oct-down" type="button" class="btn-icon capo-step-btn" title="Shift -1 Octave (-12 st)">-1 Oct</button>
+                  <button id="btn-capo-semi-down" type="button" class="btn-icon capo-step-btn" title="Transpose -1 Semitone">-1</button>
+                  <strong id="capo-transpose-value" class="capo-value-readout">0 st</strong>
+                  <button id="btn-capo-semi-up" type="button" class="btn-icon capo-step-btn" title="Transpose +1 Semitone">+1</button>
+                  <button id="btn-capo-oct-up" type="button" class="btn-icon capo-step-btn" title="Shift +1 Octave (+12 st)">+1 Oct</button>
+                  <button id="btn-capo-reset" type="button" class="btn-icon" title="Reset Transpose to 0 st" aria-label="Reset Transpose">&#8634;</button>
+                </div>
+              </div>
+              <div id="capo-audio-warning" class="capo-audio-warning hidden" role="status">
+                Backing audio is unmuted &amp; remains in original key; mute Backing Audio or use &plusmn;12 st to match pitch.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Save & Data -->
+        <div id="settings-tab-panel-data" class="settings-tab-panel hidden" role="tabpanel" aria-labelledby="btn-settings-tab-data">
+          <div class="popover-grid">
+            <div class="popover-row">
+              <span title="Export or restore your Bard XP, Hall of Legends records, song stats, bundles, setlists &amp; settings">Bard Save Backup</span>
+              <div class="save-backup-actions">
+                <button id="btn-export-save-backup" type="button" class="btn-mini-sim" title="Export all player progress &amp; settings to a single .json file">&#128190; Export Save</button>
+                <button id="btn-import-save-backup" type="button" class="btn-mini-sim" title="Restore player progress from a .json backup (creates a safety backup first)">&#128194; Import Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-settings-close-bottom" type="button" class="tavern-btn tavern-btn-primary">Done</button>
         </div>
       </div>
     </div>
@@ -2049,6 +2105,9 @@
           </div>
 
           <div class="spellbook-header-actions">
+            <button id="btn-spellbook-add-spell" type="button" class="tavern-btn tavern-btn-cast btn-spellbook-tool" title="Pair Clean Song Bundles or transcribe YouTube/audio into The Grimoire">
+              &#10024; Add / Transcribe
+            </button>
             <button id="btn-spellbook-import-file" class="tavern-btn btn-spellbook-tool" title="Import a .mid, .musicxml, .xml, or .mxl file">
               &#128220; Import File
             </button>
@@ -2097,8 +2156,8 @@
                 <div class="empty-rune-icon">&#128220;</div>
                 <h4 class="empty-tier-heading">No Spells of this Level Yet</h4>
                 <p class="empty-tier-text">No spells of this level cataloged in your grimoire yet.</p>
-                <button id="btn-spellbook-quest-pointer" class="tavern-btn tavern-btn-cast btn-empty-quest" title="Visit The Quest Board to transcribe YouTube audio">
-                  &#128302; Seek Spells on the Quest Board
+                <button id="btn-spellbook-quest-pointer" class="tavern-btn tavern-btn-cast btn-empty-quest" title="Import a file, pair a bundle, or transcribe YouTube audio">
+                  &#10024; Add / Transcribe a Spell
                 </button>
               </div>
 
