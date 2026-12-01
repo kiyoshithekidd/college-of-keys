@@ -179,8 +179,8 @@ function computeTimingSummary(errorsMs, bucketCount = 21) {
   for (const v of list) {
     sum += v;
     if (Math.abs(v) <= 45) within45 += 1;
-    if (v < -35) earlyCount += 1;
-    else if (v > 35) lateCount += 1;
+    if (v < -45) earlyCount += 1;
+    else if (v > 45) lateCount += 1;
     else onTimeCount += 1;
 
     const clamped = Math.max(-HIT_ERROR_MAX_MS, Math.min(HIT_ERROR_MAX_MS, v));
@@ -202,16 +202,18 @@ function computeTimingSummary(errorsMs, bucketCount = 21) {
 // ============================================================================
 // #183: Audible Count-In Metronome & Timeline Section/Measure Jump Markers
 // ============================================================================
-function computeCountInDurationSec(bpm = 120, beatsPerMeasure = 4) {
+function computeCountInDurationSec(bpm = 120, beatsPerMeasure = 4, timeSigDenominator = 4) {
   const safeBpm = Math.max(30, Math.min(260, Number(bpm) || 120));
-  const beats = Math.max(2, Math.min(8, Math.round(Number(beatsPerMeasure) || 4)));
-  const dur = (60 / safeBpm) * beats;
-  return Math.max(1.2, Math.min(8.0, Math.round(dur * 1000) / 1000));
+  const beats = Math.max(2, Math.min(12, Math.round(Number(beatsPerMeasure) || 4)));
+  const denom = Math.max(1, Number(timeSigDenominator) || 4);
+  const dur = (60 / safeBpm) * (4 / denom) * beats;
+  return Math.max(0.8, Math.min(8.0, Math.round(dur * 1000) / 1000));
 }
 
 function findMetronomeClicksInWindow(prevTime, curTime, {
   bpm = 120,
   beatsPerMeasure = 4,
+  timeSigDenominator = 4,
   countInEnabled = false,
   clickEnabled = false,
   leadInSec = 1.5
@@ -220,8 +222,9 @@ function findMetronomeClicksInWindow(prevTime, curTime, {
     return [];
   }
   const safeBpm = Math.max(30, Math.min(260, Number(bpm) || 120));
-  const beats = Math.max(2, Math.min(8, Math.round(Number(beatsPerMeasure) || 4)));
-  const beatDur = 60 / safeBpm;
+  const beats = Math.max(2, Math.min(12, Math.round(Number(beatsPerMeasure) || 4)));
+  const denom = Math.max(1, Number(timeSigDenominator) || 4);
+  const beatDur = (60 / safeBpm) * (4 / denom);
   const clicks = [];
 
   if (countInEnabled && prevTime < 0) {
@@ -295,7 +298,7 @@ function extractTimelineSectionMarkers({
       if (!m || !Number.isFinite(m.startTime) || m.startTime >= dur - 0.5) continue;
       markers.push({
         time: m.startTime,
-        label: `Bar ${i + 1}`,
+        label: `Bar ${Number.isFinite(Number(m.number)) ? Number(m.number) : (i + 1)}`,
         source: 'measure'
       });
     }

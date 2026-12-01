@@ -44,7 +44,7 @@ function analyzeOmrConfidence(metadata = {}, midi = null, extraWarnings = []) {
     return {
       overallConfidence: 'low',
       totalMeasures: measures.length,
-      flaggedCount: measures.length,
+      flaggedCount: 0,
       flaggedMeasures: [],
       warnings
     };
@@ -158,9 +158,12 @@ function applyOmrOverridesToMusicXml(xmlText, { title = '', bpm = 0 } = {}) {
   const cleanBpm = Math.round(Number(bpm) || 0);
   if (cleanBpm >= 30 && cleanBpm <= 300) {
     if (/<sound\b[^>]*\btempo="[^"]*"/i.test(updated)) {
-      updated = updated.replace(/(<sound\b[^>]*\btempo=")[^"]*(")/i, `$1${cleanBpm}$2`);
+      updated = updated.replace(/(<sound\b[^>]*\btempo=")[^"]*(")/gi, `$1${cleanBpm}$2`);
     } else {
       updated = updated.replace(/(<measure\b[^>]*>)/i, `$1\n      <direction placement="above"><sound tempo="${cleanBpm}"/></direction>`);
+    }
+    if (/<per-minute>[^<]*<\/per-minute>/i.test(updated)) {
+      updated = updated.replace(/(<per-minute>)[^<]*(<\/per-minute>)/gi, `$1${cleanBpm}$2`);
     }
   }
 

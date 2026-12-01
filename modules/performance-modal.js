@@ -735,10 +735,10 @@ function createPerformanceModalModule(deps) {
       const errs = songSessionStats.timingErrorsMs || [];
       if (!playbackState.waitMode && errs.length > 0) {
         const meanMs = Math.round(errs.reduce((acc, v) => acc + v, 0) / errs.length);
-        const within35Pct = Math.round((errs.filter((v) => Math.abs(v) <= 35).length / errs.length) * 100);
-        const earlyCnt = errs.filter((v) => v < -35).length;
-        const onTimeCnt = errs.filter((v) => Math.abs(v) <= 35).length;
-        const lateCnt = errs.filter((v) => v > 35).length;
+        const within45Pct = Math.round((errs.filter((v) => Math.abs(v) <= 45).length / errs.length) * 100);
+        const earlyCnt = errs.filter((v) => v < -45).length;
+        const onTimeCnt = errs.filter((v) => Math.abs(v) <= 45).length;
+        const lateCnt = errs.filter((v) => v > 45).length;
         const biasLabel = Math.abs(meanMs) <= 12
           ? 'On Time'
           : (meanMs < 0 ? 'Slightly Early' : 'Slightly Late');
@@ -748,7 +748,7 @@ function createPerformanceModalModule(deps) {
           : '';
         modalTimingSpreadPill.innerHTML = '';
         const leftSpan = document.createElement('span');
-        leftSpan.innerHTML = `⏱ Timing: <strong>${sign}${meanMs}ms (${biasLabel})</strong> • ${within35Pct}% Within ±35ms${rhythmSummary}`;
+        leftSpan.innerHTML = `⏱ Timing: <strong>${sign}${meanMs}ms (${biasLabel})</strong> • ${within45Pct}% Within ±45ms${rhythmSummary}`;
         const rightSpan = document.createElement('span');
         rightSpan.textContent = `Early ${earlyCnt} • Perfect ${onTimeCnt} • Late ${lateCnt}`;
         modalTimingSpreadPill.appendChild(leftSpan);

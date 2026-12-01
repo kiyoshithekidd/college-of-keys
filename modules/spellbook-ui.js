@@ -885,7 +885,8 @@ function createSpellbookUI(ctx) {
 
     // Issue #76: Populate compact 1-row Grimoire Song Bundle strip
     const hasSheet = Boolean(entry.sheetMusicPath && fs.existsSync(entry.sheetMusicPath));
-    const hasAudio = Boolean(entry.backingAudioPath && fs.existsSync(entry.backingAudioPath));
+    const hasStemFiles = Boolean(entry.stems && typeof entry.stems === 'object' && Object.values(entry.stems).some((p) => p && fs.existsSync(p)));
+    const hasAudio = Boolean((entry.backingAudioPath && fs.existsSync(entry.backingAudioPath)) || hasStemFiles);
     const validSpotify = Boolean(entry.spotifyUrl && /^https?:\/\/\S+$/i.test(entry.spotifyUrl));
     const validYoutube = Boolean(entry.youtubeUrl && /^https?:\/\/\S+$/i.test(entry.youtubeUrl));
     const isBuiltInDemo = entry.filePath === 'BUILTIN_DEMO';

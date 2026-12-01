@@ -772,17 +772,27 @@ function mapInstrumentHighwayNotes(rawTracks = [], instrumentId = 'piano', songD
   }
 
   if (instId === 'bass') {
+    const foldBassMidi = (raw) => {
+      let p = Number(raw);
+      while (p < 36) p += 12;
+      while (p > 64) p -= 12;
+      return p;
+    };
+    const sortedBass = [...rawNotes].sort((a, b) => {
+      const dt = a.time - b.time;
+      if (Math.abs(dt) >= 0.045) return dt;
+      return foldBassMidi(a.originalMidi ?? a.midi ?? 40) - foldBassMidi(b.originalMidi ?? b.midi ?? 40);
+    });
+
     // Map bassline into comfortable LH bass register (36..55) + RH upper bass fills (55..67)
     // and keep bass mostly monophonic/dyadic so it grooves cleanly
     let lastOnset = -999;
-    for (let i = 0; i < rawNotes.length; i++) {
-      const n = rawNotes[i];
-      let p = Number(n.originalMidi ?? n.midi ?? 40);
-      while (p < 36) p += 12;
-      while (p > 64) p -= 12;
+    for (let i = 0; i < sortedBass.length; i++) {
+      const n = sortedBass[i];
+      const p = foldBassMidi(n.originalMidi ?? n.midi ?? 40);
 
-      if (Math.abs(n.time - lastOnset) < 0.045 && track2Raw.length > 0) {
-        // Keep lowest root note in simultaneous bass clusters
+      if (Math.abs(n.time - lastOnset) < 0.045 && (track1Raw.length + track2Raw.length) > 0) {
+        // Keep lowest folded root note in simultaneous bass clusters (#234)
         continue;
       }
       lastOnset = n.time;
