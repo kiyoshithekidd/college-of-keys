@@ -641,6 +641,81 @@ async function runUnitTests() {
     assert.strictEqual(blocked, false, 'usedDebugBoost must disqualify run from Hall of Legends');
   });
 
+  record('Issues #221, #225, #226, #230, #234, #235, #236, #237 Highway, Notation & Audio/MIDI fixes', () => {
+    // #221: expired chord hitTargets clear in getProgress()
+    const drills = require(path.join(REPO_ROOT, 'arcane-drills.js'));
+    let nowMs = 1000;
+    const drill = drills.generateDrill({ category: 'triads', key: 'C', hand: 'both' });
+    const sess = drills.createDrillSession(drill, { nowFn: () => nowMs, chordWindowMs: 450 });
+    const firstMulti = sess.getProgress(nowMs).currentStep;
+    if (firstMulti && firstMulti.targetMidis.length > 1) {
+      sess.handleNoteOn(firstMulti.targetMidis[0], nowMs);
+      assert.strictEqual(sess.getProgress(nowMs).hitTargets.length, 1);
+      nowMs += 600;
+      assert.strictEqual(sess.getProgress(nowMs).hitTargets.length, 0, 'expired chord hitTargets must clear in getProgress');
+    }
+
+    // #225: overlapping same-pitch Note Off waits until count hits 0
+    const midiOutMod = require(path.join(REPO_ROOT, 'midi-output.js'));
+    const sentMsgs = [];
+    const ctrl = midiOutMod.createMidiOutputController({
+      storage: { getItem: () => null, setItem: () => {} },
+      setTimer: () => 1,
+      clearTimer: () => {}
+    });
+    ctrl.setOutputPort({ id: 'p1', name: 'Piano', send: (m) => sentMsgs.push(m) }, 'p1');
+    ctrl.sendNoteOn(60, 90, 0);
+    ctrl.sendNoteOn(60, 80, 0);
+    sentMsgs.length = 0;
+    ctrl.sendNoteOff(60, 0);
+    assert.strictEqual(sentMsgs.length, 0, 'first Note Off on overlapping pitch must not silence hardware');
+    ctrl.sendNoteOff(60, 0);
+    assert.strictEqual(sentMsgs.length, 1, 'final Note Off must send 0x80');
+
+    // #226: invalid XML code point does not throw and <transpose> shifts pitch
+    const mxml = require(path.join(REPO_ROOT, 'musicxml-converter.js'));
+    const transXml = '<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Bb Clarinet</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><transpose><chromatic>-2</chromatic></transpose></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><lyric><text>Bad &#x110000; Entity</text></lyric></note></measure></part></score-partwise>';
+    const conv = mxml.convertMusicXmlToMidiBuffer(Buffer.from(transXml, 'utf8'), 'clarinet.musicxml');
+    const { Midi } = require('@tonejs/midi');
+    const parsedMidi = new Midi(conv.midiArrayBuffer);
+    assert.strictEqual(parsedMidi.tracks[0].notes[0].midi, 58, 'Bb Clarinet C4 with chromatic=-2 must play Bb3 (58)');
+
+    // #230: computeLinearLoudnessGain preserves positive boost above 1.0
+    const ln = require(path.join(REPO_ROOT, 'loudness-normalizer.js'));
+    const g = ln.computeLinearLoudnessGain(0.8, 6, true);
+    assert.strictEqual(g.elementVolume, 1);
+    assert.ok(g.extraGain > 1.5, 'extraGain must hold remaining positive makeup gain');
+
+    // #234: Bass Highway deduplicates opening notes folding >= 55
+    const hygiene = require(path.join(REPO_ROOT, 'midi-hygiene.js'));
+    const bassRes = hygiene.mapInstrumentHighwayNotes([
+      { index: 0, name: 'Bass', programNumber: 33, notes: [
+        { midi: 62, time: 0, duration: 0.5, velocity: 90 },
+        { midi: 55, time: 0, duration: 0.5, velocity: 90 }
+      ] }
+    ], 'bass', 10);
+    assert.strictEqual(bassRes.track1Raw.length + bassRes.track2Raw.length, 1, 'opening bass dyad >=55 must deduplicate');
+
+    // #235 & #236: 45ms Perfect timing summary, pickup bar m.number, compound-meter count-in
+    const pt = require(path.join(REPO_ROOT, 'highway-practice-tools.js'));
+    const ts = pt.computeTimingSummary([40, -40, 80]);
+    assert.strictEqual(ts.onTimeCount, 2, '±40ms hits must count as Perfect (<=45ms)');
+    assert.strictEqual(pt.computeCountInDurationSec(120, 6, 8), 1.5, '6/8 at 120 BPM count-in is 1.5s');
+    const mk = pt.extractTimelineSectionMarkers({
+      measures: Array.from({ length: 10 }, (_, i) => ({ number: i, startTime: i * 2 })),
+      durationSec: 30
+    });
+    assert.strictEqual(mk[0].label, 'Bar 8', 'pickup bar m.number=0 must label measure[8] as Bar 8');
+
+    // #237: OMR BPM override updates all parts and 0-note score reports flaggedCount 0
+    const omr = require(path.join(REPO_ROOT, 'omr-confidence.js'));
+    const twoPart = '<score-partwise version="3.1"><part id="P1"><measure number="1"><direction><sound tempo="120"/></direction></measure></part><part id="P2"><measure number="1"><direction><sound tempo="120"/></direction></measure></part></score-partwise>';
+    const updatedXml = omr.applyOmrOverridesToMusicXml(twoPart, { bpm: 84 });
+    assert.strictEqual((updatedXml.match(/tempo="84"/g) || []).length, 2, 'BPM override must update all parts');
+    const zeroRep = omr.analyzeOmrConfidence({ measures: [{ number: 1, timeSignature: [4, 4] }] }, { tracks: [] });
+    assert.strictEqual(zeroRep.flaggedCount, 0);
+  });
+
   record('Issue #139 OMR XML title override preserves $1/$& tokens safely', () => {
     const omr = require(path.join(REPO_ROOT, 'omr-confidence.js'));
     const xml = '<score-partwise version="3.1"><work><work-title>Old</work-title></work><part id="P1"><measure number="1"></measure></part></score-partwise>';
@@ -1384,6 +1459,24 @@ app.whenReady().then(async () => {
         document.getElementById('btn-quest-pick-lyrics-file') &&
         document.getElementById('quest-lyrics-file-label') &&
         questPctAfterWarn === '60%'
+      );
+
+      // Issues #207 & #215: Arcane Drills Karaoke/playback lifecycle + window mouseup clears isScrubbing
+      setStageViewMode('karaoke');
+      arcaneDrillsUI.openDrills();
+      const switchedOutOfKaraokeOnDrill = stageViewMode === 'highway' && arcaneDrillsUI.isActive() === true;
+      setStageViewMode('karaoke');
+      const drillClosedOnKaraoke = arcaneDrillsUI.isActive() === false;
+      setStageViewMode('highway');
+
+      playbackState.isScrubbing = true;
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      const windowMouseupClearedScrub = playbackState.isScrubbing === false;
+
+      checks.arcaneDrillsAndScrubGuards = Boolean(
+        switchedOutOfKaraokeOnDrill &&
+        drillClosedOnKaraoke &&
+        windowMouseupClearedScrub
       );
 
       return checks;

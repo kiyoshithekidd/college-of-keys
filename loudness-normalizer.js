@@ -48,6 +48,26 @@ function applyLoudnessGainToVolume(baseLinearVol, loudnessGainDb = 0, enabled = 
   return Math.max(0, Math.min(1, base * mult));
 }
 
+/**
+ * Split target linear volume into HTMLAudioElement.volume (<= 1.0) and extra Web Audio GainNode boost (>= 1.0)
+ * so positive LUFS makeup gain (+1..+6 dB) does not clip at Master > 0 dB (#230).
+ */
+function computeLinearLoudnessGain(baseLinearVol, loudnessGainDb = 0, enabled = true) {
+  const base = Number(baseLinearVol);
+  if (!Number.isFinite(base) || base <= 0.0001) {
+    return { elementVolume: 0, extraGain: 1 };
+  }
+  if (!enabled) {
+    return { elementVolume: Math.max(0, Math.min(1, base)), extraGain: 1 };
+  }
+  const gainDb = clampLoudnessGainDb(loudnessGainDb);
+  const total = Math.max(0, base * Math.pow(10, gainDb / 20));
+  if (total <= 1) {
+    return { elementVolume: total, extraGain: 1 };
+  }
+  return { elementVolume: 1, extraGain: total };
+}
+
 function estimateIntegratedLufsFromPcm(samples) {
   if (!samples || samples.length === 0) return null;
   let sumSq = 0;
@@ -77,6 +97,7 @@ const api = {
   clampLoudnessGainDb,
   computeLoudnessGainDb,
   applyLoudnessGainToVolume,
+  computeLinearLoudnessGain,
   estimateIntegratedLufsFromPcm
 };
 

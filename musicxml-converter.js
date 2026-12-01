@@ -155,12 +155,19 @@ function extractZipEntries(zipBuf) {
     } else {
       throw new Error(`Unsupported ZIP compression method (${method}) in .mxl file.`);
     }
+    cumulativeBytes += data.length;
+    if (cumulativeBytes > 64 * 1024 * 1024) {
+      throw new Error('Compressed .mxl archive exceeds 64 MB uncompressed safety limit.');
+    }
     return { entryName, data };
   };
+
+  let cumulativeBytes = 0;
 
   if (eocdOffset !== -1) {
     const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
     const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+    const dirMeta = [];
     let ptr = cdOffset;
     for (let i = 0; i < totalEntries && ptr + 46 <= zipBuf.length; i++) {
       if (zipBuf.readUInt32LE(ptr) !== 0x02014B50) break;
@@ -171,16 +178,39 @@ function extractZipEntries(zipBuf) {
       const extraLen = zipBuf.readUInt16LE(ptr + 30);
       const commentLen = zipBuf.readUInt16LE(ptr + 32);
       const localOffset = zipBuf.readUInt32LE(ptr + 42);
-      const entryName = zipBuf.slice(ptr + 46, ptr + 46 + nameLen).toString('utf8');
+      const entryName = zipBuf.slice(ptr + 46, ptr + 46 + nameLen).toString('utf8').replace(/\\/g, '/');
 
       if ((flags & 0x01) !== 0) {
         throw new Error('Encrypted .mxl archives are not supported.');
       }
       if (!entryName.endsWith('/')) {
-        const { data } = readEntryAtLocalHeader(localOffset, method, compSize, entryName);
-        entries.set(entryName.replace(/\\/g, '/'), data);
+        dirMeta.push({ entryName, localOffset, method, compSize });
       }
       ptr += 46 + nameLen + extraLen + commentLen;
+    }
+
+    const containerMeta = dirMeta.find((m) => m.entryName.toLowerCase() === 'meta-inf/container.xml');
+    let targetPath = null;
+    if (containerMeta) {
+      const { data } = readEntryAtLocalHeader(containerMeta.localOffset, containerMeta.method, containerMeta.compSize, containerMeta.entryName);
+      entries.set(containerMeta.entryName, data);
+      const containerXml = decodeXmlBuffer(data);
+      const containerDoc = parseXmlTree(containerXml);
+      const rootfiles = containerDoc ? getChild(containerDoc, 'rootfiles') : null;
+      const rootfile = rootfiles ? getChild(rootfiles, 'rootfile') : null;
+      if (rootfile && rootfile.attrs['full-path']) {
+        targetPath = rootfile.attrs['full-path'].replace(/\\/g, '/').replace(/^\/+|^\.\//, '');
+      }
+    }
+
+    const scoreMeta = (targetPath && (
+      dirMeta.find((m) => m.entryName === targetPath) ||
+      dirMeta.find((m) => m.entryName.toLowerCase() === targetPath.toLowerCase())
+    )) || dirMeta.find((m) => !m.entryName.toLowerCase().startsWith('meta-inf/') && /\.(musicxml|xml)$/i.test(m.entryName));
+
+    if (scoreMeta) {
+      const { data } = readEntryAtLocalHeader(scoreMeta.localOffset, scoreMeta.method, scoreMeta.compSize, scoreMeta.entryName);
+      entries.set(scoreMeta.entryName, data);
     }
   } else {
     // Fallback: scan sequential local headers
@@ -190,17 +220,24 @@ function extractZipEntries(zipBuf) {
       const compSize = zipBuf.readUInt32LE(ptr + 18);
       const nameLen = zipBuf.readUInt16LE(ptr + 26);
       const extraLen = zipBuf.readUInt16LE(ptr + 28);
-      const entryName = zipBuf.slice(ptr + 30, ptr + 30 + nameLen).toString('utf8');
+      const entryName = zipBuf.slice(ptr + 30, ptr + 30 + nameLen).toString('utf8').replace(/\\/g, '/');
       const dataStart = ptr + 30 + nameLen + extraLen;
-      if (!entryName.endsWith('/')) {
+      if (!entryName.endsWith('/') && (entryName.toLowerCase() === 'meta-inf/container.xml' || /\.(musicxml|xml)$/i.test(entryName))) {
         const { data } = readEntryAtLocalHeader(ptr, method, compSize, entryName);
-        entries.set(entryName.replace(/\\/g, '/'), data);
+        entries.set(entryName, data);
       }
       ptr = dataStart + compSize;
     }
   }
 
   return entries;
+}
+
+function safeFromCodePoint(code, fallback) {
+  if (!Number.isInteger(code) || code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
+    return fallback;
+  }
+  return String.fromCodePoint(code);
 }
 
 function decodeXmlEntities(str) {
@@ -214,12 +251,10 @@ function decodeXmlEntities(str) {
       case 'apos': return '\'';
       default: {
         if (entity.startsWith('#x') || entity.startsWith('#X')) {
-          const code = parseInt(entity.slice(2), 16);
-          return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+          return safeFromCodePoint(parseInt(entity.slice(2), 16), full);
         }
         if (entity.startsWith('#')) {
-          const code = parseInt(entity.slice(1), 10);
-          return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+          return safeFromCodePoint(parseInt(entity.slice(1), 10), full);
         }
         return full;
       }
@@ -414,8 +449,16 @@ function extractMusicXmlTextFromBuffer(arrayBufferOrBuffer, fileName = '') {
       }
     }
 
-    if (rootPath && entries.has(rootPath)) {
-      return decodeXmlBuffer(entries.get(rootPath));
+    if (rootPath) {
+      if (entries.has(rootPath)) {
+        return decodeXmlBuffer(entries.get(rootPath));
+      }
+      const rootLower = rootPath.toLowerCase();
+      for (const [entryPath, entryData] of entries.entries()) {
+        if (entryPath.toLowerCase() === rootLower) {
+          return decodeXmlBuffer(entryData);
+        }
+      }
     }
 
     // Fallback: find any .musicxml or .xml outside META-INF
@@ -757,6 +800,7 @@ function convertMusicXmlToMidiBuffer(arrayBufferOrBuffer, fileName = 'Untitled S
     let currentDen = 4;
     let currentFifths = 0;
     let currentMode = 'major';
+    let partTransposeSemitones = 0;
 
     const staffNotes = new Map(); // staffNum (1, 2, ...) -> note[]
     const activeTies = new Map(); // `${staffNum}:${voice}:${pitch}` -> noteObj
@@ -780,6 +824,13 @@ function convertMusicXmlToMidiBuffer(arrayBufferOrBuffer, fileName = 'Untitled S
           if (divText) {
             const parsedDiv = parseFloat(divText);
             if (Number.isFinite(parsedDiv) && parsedDiv > 0) divisions = parsedDiv;
+          }
+
+          const transposeNode = getChild(child, 'transpose');
+          if (transposeNode) {
+            const chromatic = parseInt(getText(transposeNode, 'chromatic') || '0', 10) || 0;
+            const octaveChange = parseInt(getText(transposeNode, 'octave-change') || '0', 10) || 0;
+            partTransposeSemitones = octaveChange * 12 + chromatic;
           }
 
           const stavesText = getText(child, 'staves');
@@ -913,7 +964,7 @@ function convertMusicXmlToMidiBuffer(arrayBufferOrBuffer, fileName = 'Untitled S
           const semitone = STEP_TO_SEMITONE[step];
           if (semitone === undefined || !Number.isFinite(octave)) continue;
 
-          const midiPitch = Math.max(0, Math.min(127, Math.round((octave + 1) * 12 + semitone + alter)));
+          const midiPitch = Math.max(0, Math.min(127, Math.round((octave + 1) * 12 + semitone + alter + partTransposeSemitones)));
           const staffNum = Math.max(1, parseInt(getText(child, 'staff') || '1', 10) || 1);
 
           // Issue #125 (Epic #43): Extract timed <lyric> syllables for Spell-Singing Karaoke Mode

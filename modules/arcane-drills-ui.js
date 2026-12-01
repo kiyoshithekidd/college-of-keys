@@ -232,6 +232,9 @@ function createArcaneDrillsUI(deps) {
     if (typeof isTavernMenuVisible === 'function' && isTavernMenuVisible()) {
       if (typeof hideTavernMenu === 'function') hideTavernMenu();
     }
+    if (typeof deps.getStageViewMode === 'function' && deps.getStageViewMode() === 'karaoke' && typeof deps.setStageViewMode === 'function') {
+      deps.setStageViewMode('highway');
+    }
     if (typeof pausePlayback === 'function') pausePlayback();
     if (typeof clearAllHeldInputNotes === 'function') clearAllHeldInputNotes();
 

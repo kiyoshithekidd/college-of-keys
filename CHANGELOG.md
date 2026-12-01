@@ -10,6 +10,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.13.5] - 2026-12-01
+
+### Fixed
+- **Arcane Drills stage & playback lifecycle (`#207`):** Switched `stageViewMode` out of `'karaoke'` when opening Arcane Drills, and closed Arcane Drills automatically on `startPlayback()`, `setStageViewMode('karaoke')`, `showTavernMenu()`, and `loadSongFromBuffer()`.
+- **Arcane Drills key-guide colors & chord window expiry (`#221`):** Fixed inverted `lockedInWait: Boolean(drillTarget.hit)` on white and black keys in `modules/highway-renderer.js` (so unhit keys render RH Gold / LH Blue and struck keys turn Emerald Green), and cleared expired `hitTargets` inside `getProgress(now)` in `arcane-drills.js`.
+- **Timeline scrubber release (`#215`):** Reset `playbackState.isScrubbing = false` on `window` `mouseup` / `pointerup` / `pointercancel`, `songProgressSlider` `change`, and `window` `blur`.
+- **Stem-only Audio Sync controls (`#223`):** Added `getSyncReferenceAudioPath(song)` in `modules/audio-engine.js` so **🔊 Audition 0:00**, **🎯 Mark Beat 1**, and **⚡ Auto-Align** work on stem-only Song Bundles, and badged stem-only bundles in `modules/spellbook-ui.js`.
+- **Hardware MIDI Output overlapping Note Off (`#225`):** Keyed `activeNotes` by `(channel, note)`, sent a clean re-articulation `0x80` before `0x90` when `entry.count > 0`, and only transmitted `0x80` in `sendNoteOff()` when `entry.count` reaches `0`.
+- **MusicXML entities, `<transpose>` & `.mxl` ZIP handling (`#226`):** Guarded `decodeXmlEntities()` against out-of-range/surrogate code points, applied `<attributes><transpose>` (`chromatic` + `octave-change * 12`) per part to `midiPitch`, and lazily inflated `.mxl` ZIP entries with a 64 MB cumulative safety cap and case-insensitive `rootPath` fallback.
+- **Positive `loudnessGainDb` headroom above `0 dB` Master (`#230`):** Added `computeLinearLoudnessGain()` in `loudness-normalizer.js` and `applyBackingAudioVolumeWithGain()` in `renderer.js` using a Web Audio `GainNode` for makeup gain above `1.0`.
+- **Bass Highway cluster deduplication (`#234`):** Folded bass pitches into `[36, 64]` before cluster sorting and checked `(track1Raw.length + track2Raw.length) > 0` so opening high-register bass dyads deduplicate cleanly.
+- **Timing spread pill & compound-meter metronome (`#235`, `#236`):** Unified `computeTimingSummary()` and `#modal-timing-spread-pill` on `±45ms` for `Perfect`, preserved pickup-bar `m.number` in `extractTimelineSectionMarkers()`, and scaled `computeCountInDurationSec()` / `findMetronomeClicksInWindow()` by `4 / timeSigDenominator`.
+- **OMR multi-part BPM override & 0-note `flaggedCount` (`#237`):** Applied `<sound tempo>` and `<per-minute>` replacements globally across all parts in `applyOmrOverridesToMusicXml()` and returned `flaggedCount: 0` on 0-note scores.
+
+### Tests
+- Added unit tests for `#221`, `#225`, `#226`, `#230`, `#234`, `#235`, `#236`, and `#237`, plus the `arcaneDrillsAndScrubGuards` Electron DOM check for `#207` and `#215` in `tests/regression.test.js`.
+
+---
+
 ## [1.13.4] - 2026-12-01
 
 ### Fixed

@@ -828,7 +828,7 @@ function createHighwayRenderer(deps) {
       const isDrillContext = drillActive && !drillTarget && drillHighlights.contextPitchClasses
         && drillHighlights.contextPitchClasses.has(key.midi % 12);
       const guide = drillTarget
-        ? { handTrack: drillTarget.handTrack, lockedInWait: !drillTarget.hit }
+        ? { handTrack: drillTarget.handTrack, lockedInWait: Boolean(drillTarget.hit) }
         : strikeLineGuides.get(key.midi);
       const isInQwertyRange = deps.showQwertyKeyLabels && key.midi >= qwertyBaseMidi && key.midi <= qwertyHighMidi;
       const qwertyChar = isInQwertyRange ? OFFSET_TO_QWERTY_LABEL[key.midi - qwertyBaseMidi] : null;
@@ -895,7 +895,7 @@ function createHighwayRenderer(deps) {
       const isDrillContext = drillActive && !drillTarget && drillHighlights.contextPitchClasses
         && drillHighlights.contextPitchClasses.has(key.midi % 12);
       const guide = drillTarget
-        ? { handTrack: drillTarget.handTrack, lockedInWait: !drillTarget.hit }
+        ? { handTrack: drillTarget.handTrack, lockedInWait: Boolean(drillTarget.hit) }
         : strikeLineGuides.get(key.midi);
       const isInQwertyRange = deps.showQwertyKeyLabels && key.midi >= qwertyBaseMidi && key.midi <= qwertyHighMidi;
       const qwertyChar = isInQwertyRange ? OFFSET_TO_QWERTY_LABEL[key.midi - qwertyBaseMidi] : null;

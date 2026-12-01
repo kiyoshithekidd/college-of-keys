@@ -32,7 +32,8 @@ const {
 const {
   LOUDNESS_NORM_ENABLED_STORAGE_KEY,
   clampLoudnessGainDb,
-  applyLoudnessGainToVolume
+  applyLoudnessGainToVolume,
+  computeLinearLoudnessGain
 } = require('./loudness-normalizer');
 const {
   clampKaraokeKeyShift,
@@ -1181,7 +1182,7 @@ if (toggleLoudnessNormCheckbox) {
       localStorage.setItem(LOUDNESS_NORM_ENABLED_STORAGE_KEY, String(loudnessNormEnabled));
     } catch {}
     if (currentSong?.backingAudioEl) {
-      currentSong.backingAudioEl.volume = getBackingAudioVolumeFromSlider();
+      applyBackingAudioVolumeWithGain(currentSong.backingAudioEl, currentSong);
     }
     if (typeof applyCurrentStemMixToAudioElements === 'function') {
       applyCurrentStemMixToAudioElements();
@@ -1194,6 +1195,44 @@ function getBackingAudioVolumeFromSlider(targetSong = currentSong) {
   if (db <= -30) return 0;
   const base = Math.max(0, Math.min(1.0, 0.48 * Math.pow(10, db / 20)));
   return applyLoudnessGainToVolume(base, targetSong?.loudnessGainDb || 0, loudnessNormEnabled);
+}
+
+/**
+ * Apply target loudness-normalized volume to an HTMLAudioElement, routing through a
+ * lightweight Web Audio GainNode when positive LUFS makeup gain exceeds 1.0 (#230).
+ */
+function applyBackingAudioVolumeWithGain(el, targetSong = currentSong) {
+  if (!el) return;
+  const db = Number(masterVolumeSlider?.value ?? -2);
+  if (db <= -30) {
+    el.volume = 0;
+    if (el._loudnessGainNode) el._loudnessGainNode.gain.value = 1;
+    return;
+  }
+  const base = Math.max(0, Math.min(1.0, 0.48 * Math.pow(10, db / 20)));
+  const { elementVolume, extraGain } = computeLinearLoudnessGain(
+    base,
+    targetSong?.loudnessGainDb || 0,
+    loudnessNormEnabled
+  );
+  el.volume = elementVolume;
+  if (extraGain > 1.001 && !el._loudnessGainNode) {
+    try {
+      const ctx = Tone?.context?.rawContext;
+      if (ctx && typeof ctx.createMediaElementSource === 'function' && typeof ctx.createGain === 'function') {
+        const src = ctx.createMediaElementSource(el);
+        const gainNode = ctx.createGain();
+        src.connect(gainNode);
+        gainNode.connect(ctx.destination);
+        el._loudnessGainNode = gainNode;
+      }
+    } catch {
+      // Element may already have a MediaElementAudioSourceNode (e.g., Karaoke PitchShift); stay at 1.0
+    }
+  }
+  if (el._loudnessGainNode) {
+    el._loudnessGainNode.gain.value = extraGain;
+  }
 }
 
 function applySynthPreset(presetName) {
@@ -1612,6 +1651,9 @@ function loadTxtVocalChartFromBuffer(arrayBuffer, fileName = 'Vocal Chart.txt', 
 }
 
 function loadSongFromBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath = null, { quietSuccess = false } = {}) {
+  if (arcaneDrillsUI && arcaneDrillsUI.isActive()) {
+    arcaneDrillsUI.closeDrills();
+  }
   if (isTxtFileName(fileName)) {
     return loadTxtVocalChartFromBuffer(arrayBuffer, fileName, filePath, { quietSuccess });
   }
@@ -2330,6 +2372,9 @@ function setStageViewMode(mode, { announceToast = false } = {}) {
   }
 
   if (nextMode === 'karaoke') {
+    if (arcaneDrillsUI && arcaneDrillsUI.isActive()) {
+      arcaneDrillsUI.closeDrills();
+    }
     // Issue #43 (#126): Spell-Singing is a standalone karaoke flow; disable Wait Mode so vocal track plays smoothly
     if (prevStageViewMode !== 'karaoke') {
       waitModeBeforeKaraoke = Boolean(playbackState.waitMode);
@@ -3885,7 +3930,7 @@ function getEffectiveHighwayPxPerSec(highwayHeight = playbackState.lastHighwayHe
 
 function getEffectiveLeadInSeconds() {
   if (playbackState.metronomeCountInEnabled && currentSong) {
-    return computeCountInDurationSec(currentSong.bpm, currentSong.beatsPerMeasure || 4);
+    return computeCountInDurationSec(currentSong.bpm, currentSong.beatsPerMeasure || 4, currentSong.timeSigDenominator || 4);
   }
   return playbackState.leadInSeconds;
 }
@@ -4104,6 +4149,9 @@ function resetPlaybackToStart() {
 
 async function startPlayback() {
   if (!currentSong || isAnyModalOpen() || isTavernMenuVisible) return;
+  if (arcaneDrillsUI && arcaneDrillsUI.isActive()) {
+    arcaneDrillsUI.closeDrills();
+  }
   const targetSong = currentSong;
   stopAudioAudition();
   stopGrimoirePreview();
@@ -5117,6 +5165,7 @@ function animationLoop(timestamp) {
       const clicks = findMetronomeClicksInWindow(prevTime, proposedTime, {
         bpm: currentSong.bpm,
         beatsPerMeasure: currentSong.beatsPerMeasure || 4,
+        timeSigDenominator: currentSong.timeSigDenominator || 4,
         countInEnabled: playbackState.metronomeCountInEnabled,
         clickEnabled: playbackState.metronomeClickEnabled,
         leadInSec: getEffectiveLeadInSeconds()
@@ -7223,6 +7272,8 @@ arcaneDrillsUI = createArcaneDrillsUI({
   clearAllHeldInputNotes,
   hideTavernMenu,
   isTavernMenuVisible: () => isTavernMenuVisible,
+  getStageViewMode: () => stageViewMode,
+  setStageViewMode: (m) => setStageViewMode(m),
   playAuditionNote: (midi, durationSec = 0.28, velocity = 0.75) => {
     ensureAudioReady();
     const noteName = midiToNoteName(midi);
@@ -9287,7 +9338,7 @@ masterVolumeSlider.addEventListener('input', (e) => {
   masterVol.volume.value = Number(e.target.value);
   const backingVol = getBackingAudioVolumeFromSlider();
   if (currentSong?.backingAudioEl) {
-    currentSong.backingAudioEl.volume = backingVol;
+    applyBackingAudioVolumeWithGain(currentSong.backingAudioEl, currentSong);
   }
   if (currentSong?.stemAudioEls) {
     applyCurrentStemMixToAudioElements();
@@ -9675,10 +9726,17 @@ songProgressSlider.addEventListener('input', (e) => {
   updateTimelineUI();
 });
 
-songProgressSlider.addEventListener('mouseup', () => {
+const endTimelineScrub = () => {
+  if (!playbackState.isScrubbing) return;
   playbackState.isScrubbing = false;
-  songProgressSlider.blur();
-});
+  if (songProgressSlider) songProgressSlider.blur();
+};
+
+songProgressSlider.addEventListener('mouseup', endTimelineScrub);
+songProgressSlider.addEventListener('change', endTimelineScrub);
+window.addEventListener('mouseup', endTimelineScrub);
+window.addEventListener('pointerup', endTimelineScrub);
+window.addEventListener('pointercancel', endTimelineScrub);
 
 // Issue #30: Rehearsal Loop Event Listeners
 if (btnLoopA) {
@@ -12827,6 +12885,7 @@ if (typeof ResizeObserver === 'function' && stageCanvasWrap) {
 // Release any held QWERTY or mouse notes if the window loses focus (Alt+Tab) (Issue #16)
 window.addEventListener('blur', () => {
   hideGlobalDropOverlay();
+  playbackState.isScrubbing = false;
   flushMidiOutputAllNotesOff();
   for (const [k, midi] of Array.from(pressedQwertyKeys.entries())) {
     pressedQwertyKeys.delete(k);
@@ -13125,6 +13184,9 @@ function enterTavernFromSplash() {
 }
 
 function showTavernMenu() {
+  if (arcaneDrillsUI && arcaneDrillsUI.isActive()) {
+    arcaneDrillsUI.closeDrills();
+  }
   pausePlayback();
   clearAllHeldInputNotes();
   closeAllConservatoryPopovers();

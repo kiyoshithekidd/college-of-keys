@@ -94,12 +94,17 @@ function createMidiOutputController({
     if (note < 0 || !activeOutput) return false;
     const ch = normalizeMidiChannel(targetChannel);
     const vel = Math.max(1, normalizeMidiVelocity(velocity));
+    const key = (ch << 8) | note;
+    let entry = activeNotes.get(key);
+    if (entry && entry.count > 0) {
+      // Re-articulate overlapping same-pitch note cleanly (#225)
+      safeSend(activeOutput, [0x80 | ch, note, 0]);
+    }
     const sent = safeSend(activeOutput, [0x90 | ch, note, vel]);
     if (sent) {
-      let entry = activeNotes.get(note);
       if (!entry) {
         entry = { count: 0, timers: new Set() };
-        activeNotes.set(note, entry);
+        activeNotes.set(key, entry);
       }
       entry.count += 1;
     }
@@ -110,13 +115,15 @@ function createMidiOutputController({
     const note = clampMidiByte(midi, -1);
     if (note < 0) return false;
     const ch = normalizeMidiChannel(targetChannel);
-    const entry = activeNotes.get(note);
+    const key = (ch << 8) | note;
+    const entry = activeNotes.get(key);
     if (entry) {
       entry.count = Math.max(0, entry.count - 1);
-      if (entry.count === 0) {
-        clearTimersForEntry(entry);
-        activeNotes.delete(note);
+      if (entry.count > 0) {
+        return true;
       }
+      clearTimersForEntry(entry);
+      activeNotes.delete(key);
     }
     if (!activeOutput) return false;
     return safeSend(activeOutput, [0x80 | ch, note, 0]);
@@ -130,7 +137,7 @@ function createMidiOutputController({
     if (!ok) return false;
 
     const durationMs = Math.max(40, Math.round((Number(durationSec) || 0.25) * 1000));
-    const entry = activeNotes.get(note);
+    const entry = activeNotes.get((ch << 8) | note);
     const timerId = setTimer(() => {
       if (entry && entry.timers) {
         entry.timers.delete(timerId);
@@ -153,10 +160,12 @@ function createMidiOutputController({
 
   function sendAllNotesOff(targetOutput = activeOutput, targetChannel = channel) {
     const ch = normalizeMidiChannel(targetChannel);
-    for (const [note, entry] of activeNotes.entries()) {
+    for (const [key, entry] of activeNotes.entries()) {
       clearTimersForEntry(entry);
       if (targetOutput) {
-        safeSend(targetOutput, [0x80 | ch, note, 0]);
+        const noteCh = (key >> 8) & 0x0f;
+        const note = key & 0x7f;
+        safeSend(targetOutput, [0x80 | noteCh, note, 0]);
       }
     }
     activeNotes.clear();

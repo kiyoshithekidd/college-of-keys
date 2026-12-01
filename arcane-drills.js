@@ -333,6 +333,10 @@ function createDrillSession(drill, { chordWindowMs = 450, nowFn = () => Date.now
   let lastWrongAtMs = 0;
 
   function getProgress(now = nowFn()) {
+    const step = steps[stepIndex];
+    if (step && step.targetMidis && step.targetMidis.length > 1 && hitTargets.size > 0 && now - windowStartMs > chordWindowMs) {
+      hitTargets.clear();
+    }
     const totalAttempts = correctHits + mistakes;
     const accuracyPct = totalAttempts > 0 ? Math.round((correctHits / totalAttempts) * 100) : 100;
     const elapsedMs = startTimeMs === null

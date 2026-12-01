@@ -284,6 +284,24 @@ function createAudioEngineModule(deps) {
     }
   }
 
+  function getSyncReferenceAudioPath(song) {
+    if (!song) return null;
+    if (song.backingAudioPath && fs.existsSync(song.backingAudioPath)) {
+      return song.backingAudioPath;
+    }
+    if (song.stems && typeof song.stems === 'object') {
+      const priority = ['drums', 'other', 'piano', 'vocals', 'vocals_lead', 'guitar', 'bass', 'vocals_backing'];
+      for (const key of priority) {
+        const p = song.stems[key];
+        if (p && fs.existsSync(p)) return p;
+      }
+      for (const p of Object.values(song.stems)) {
+        if (p && fs.existsSync(p)) return p;
+      }
+    }
+    return null;
+  }
+
   async function startAudioAudition() {
     if (deps.audioAuditionEl || deps.isAuditionPending) {
       stopAudioAudition();
@@ -291,7 +309,8 @@ function createAudioEngineModule(deps) {
       return;
     }
     const targetSong = deps.currentSong;
-    if (!targetSong?.backingAudioPath || !fs.existsSync(targetSong.backingAudioPath)) return;
+    const refAudioPath = getSyncReferenceAudioPath(targetSong);
+    if (!refAudioPath) return;
 
     const seq = ++deps.auditionRequestSeq;
     deps.isAuditionPending = true;
@@ -314,7 +333,8 @@ function createAudioEngineModule(deps) {
 
     try {
       await ensureAudioReady();
-      if (seq !== deps.auditionRequestSeq || deps.currentSong !== targetSong || !fs.existsSync(targetSong.backingAudioPath)) {
+      const latestRefPath = getSyncReferenceAudioPath(targetSong);
+      if (seq !== deps.auditionRequestSeq || deps.currentSong !== targetSong || !latestRefPath) {
         deps.isAuditionPending = false;
         if (!deps.audioAuditionEl && btnSyncAudition) {
           btnSyncAudition.textContent = '\uD83D\uDD0A Audition 0:00';
@@ -322,7 +342,7 @@ function createAudioEngineModule(deps) {
         return;
       }
 
-      el = new Audio(pathToFileURL(targetSong.backingAudioPath).href);
+      el = new Audio(pathToFileURL(latestRefPath).href);
       el.preload = 'auto';
       el.volume = getBackingAudioVolumeFromSlider();
       el.preservesPitch = true;
@@ -376,7 +396,7 @@ function createAudioEngineModule(deps) {
   }
 
   function handleMarkBeat1Click() {
-    if (!deps.currentSong?.backingAudioPath) return;
+    if (!getSyncReferenceAudioPath(deps.currentSong)) return;
     const isActivelyPlaying = Boolean(deps.audioAuditionEl && !deps.audioAuditionEl.paused && deps.audioAuditionEl.currentTime > 0);
     if (deps.isAuditionPending && !isActivelyPlaying) return;
     if (!deps.audioAuditionEl || deps.audioAuditionEl.paused) {
@@ -398,7 +418,8 @@ function createAudioEngineModule(deps) {
 
   async function runAutoAlignFirstOnset() {
     const targetSong = deps.currentSong;
-    if (!targetSong?.backingAudioPath || !fs.existsSync(targetSong.backingAudioPath)) return;
+    const refAudioPath = getSyncReferenceAudioPath(targetSong);
+    if (!refAudioPath) return;
     pausePlayback();
     stopAudioAudition();
 
@@ -410,7 +431,7 @@ function createAudioEngineModule(deps) {
 
     let audioCtx = null;
     try {
-      const fileBuf = await fs.promises.readFile(targetSong.backingAudioPath);
+      const fileBuf = await fs.promises.readFile(refAudioPath);
       if (deps.currentSong !== targetSong) return;
       const arrayBuf = fileBuf.buffer.slice(fileBuf.byteOffset, fileBuf.byteOffset + fileBuf.byteLength);
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
