@@ -5679,6 +5679,7 @@ function extractGrimoireEntryFromBuffer(arrayBuffer, fileName, filePath, sourceT
     totalNotes: playableNoteCount,
     keySignature: musicXmlMeta?.keySignature || null,
     backingAudioPath: bundle.backingAudioPath || null,
+    stems: bundle.stems || null,
     loudnessGainDb: bundle.loudnessGainDb || 0,
     sheetMusicPath: bundle.sheetMusicPath || null,
     youtubeUrl: bundle.youtubeUrl || null,
@@ -10442,6 +10443,7 @@ if (hudInspirationBanner) {
 }
 
 btnBoostChain.addEventListener('click', () => {
+  songSessionStats.usedDebugBoost = true;
   songSessionStats.spellChain += 25;
   if (songSessionStats.spellChain > songSessionStats.maxSpellChain) {
     songSessionStats.maxSpellChain = songSessionStats.spellChain;
@@ -11141,12 +11143,23 @@ function downloadYoutubeAudioOnlyForBundle({ url, outputDir, stem, title = '' })
       if (text) appendQuestLogLine(`[stderr] ${text}`);
     });
 
+    const drainQueueAfterBundleDownload = () => {
+      if (typeof questJobQueue !== 'undefined' && questJobQueue.length > 0) {
+        const nextJob = questJobQueue.shift();
+        updateQuestQueueUI();
+        setTimeout(() => {
+          runQuestBoardTranscriber({ queuedJob: nextJob });
+        }, 120);
+      }
+    };
+
     child.on('error', (err) => {
       activeQuestChildProcess = null;
       if (btnRunQuestUrl) btnRunQuestUrl.disabled = false;
       if (btnRunQuestSelfTest) btnRunQuestSelfTest.disabled = false;
       if (btnSaveSongBundle) btnSaveSongBundle.disabled = false;
       setQuestStageUI('error', 'Spawn Failed', 0, `Could not launch Python: ${err.message}`);
+      drainQueueAfterBundleDownload();
       reject(err);
     });
 
@@ -11164,6 +11177,7 @@ function downloadYoutubeAudioOnlyForBundle({ url, outputDir, stem, title = '' })
         setQuestStageUI('error', 'Download Failed', 0, errMsg);
         reject(new Error(errMsg));
       }
+      drainQueueAfterBundleDownload();
     });
   });
 }
@@ -11570,12 +11584,12 @@ function resolvePythonExecutable() {
   if (isWin) {
     const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
     candidates.push(
-      path.join(localAppData, 'Python', 'pythoncore-3.14-64', 'python.exe'),
-      path.join(localAppData, 'Programs', 'Python', 'Python314', 'python.exe'),
-      path.join(localAppData, 'Programs', 'Python', 'Python313', 'python.exe'),
       path.join(localAppData, 'Programs', 'Python', 'Python312', 'python.exe'),
       path.join(localAppData, 'Programs', 'Python', 'Python311', 'python.exe'),
-      path.join(localAppData, 'Programs', 'Python', 'Python310', 'python.exe')
+      path.join(localAppData, 'Programs', 'Python', 'Python310', 'python.exe'),
+      path.join(localAppData, 'Programs', 'Python', 'Python313', 'python.exe'),
+      path.join(localAppData, 'Programs', 'Python', 'Python314', 'python.exe'),
+      path.join(localAppData, 'Python', 'pythoncore-3.14-64', 'python.exe')
     );
   }
 
@@ -11613,26 +11627,53 @@ function updateQuestQueueUI(progressPct = null, badgeText = null) {
   }
 }
 
+let questLastProgressPct = 0;
+let questLogLinesBuffer = [];
+let questLogScrollRaf = null;
+
 function setQuestStageUI(stageType, badgeText, progressPct, messageText) {
+  if (stageType === 'warning') {
+    if (messageText && questProgressMessage) {
+      questProgressMessage.textContent = messageText;
+    }
+    return;
+  }
   if (questStatusBadge) {
     questStatusBadge.className = `quest-stage-pill stage-${stageType}`;
     questStatusBadge.textContent = badgeText;
   }
+  let effectivePct = progressPct;
   if (typeof progressPct === 'number') {
     const clamped = Math.max(0, Math.min(100, Math.round(progressPct)));
-    if (questProgressPct) questProgressPct.textContent = `${clamped}%`;
-    if (questProgressFill) questProgressFill.style.width = `${clamped}%`;
+    if (stageType === 'running') {
+      effectivePct = Math.max(questLastProgressPct, clamped);
+      questLastProgressPct = effectivePct;
+    } else {
+      questLastProgressPct = stageType === 'complete' ? 100 : 0;
+      effectivePct = clamped;
+    }
+    if (questProgressPct) questProgressPct.textContent = `${effectivePct}%`;
+    if (questProgressFill) questProgressFill.style.width = `${effectivePct}%`;
   }
   if (messageText && questProgressMessage) {
     questProgressMessage.textContent = messageText;
   }
-  updateQuestQueueUI(progressPct, badgeText);
+  updateQuestQueueUI(effectivePct, badgeText);
 }
 
 function appendQuestLogLine(line) {
   if (!questLogOutput) return;
-  questLogOutput.textContent += `\n${line}`;
-  questLogOutput.scrollTop = questLogOutput.scrollHeight;
+  questLogLinesBuffer.push(String(line));
+  if (questLogLinesBuffer.length > 300) {
+    questLogLinesBuffer = questLogLinesBuffer.slice(-300);
+  }
+  questLogOutput.textContent = questLogLinesBuffer.join('\n');
+  if (!questLogScrollRaf) {
+    questLogScrollRaf = requestAnimationFrame(() => {
+      questLogScrollRaf = null;
+      if (questLogOutput) questLogOutput.scrollTop = questLogOutput.scrollHeight;
+    });
+  }
 }
 
 function getSelectedQuestArrangementMode() {
@@ -11746,6 +11787,33 @@ if (hudQuestBgPill) {
   });
 }
 
+const btnQuestPickLyricsFile = document.getElementById('btn-quest-pick-lyrics-file');
+const questLyricsFileLabel = document.getElementById('quest-lyrics-file-label');
+const btnQuestClearLyricsFile = document.getElementById('btn-quest-clear-lyrics-file');
+let selectedQuestLyricsFilePath = null;
+
+if (btnQuestPickLyricsFile) {
+  btnQuestPickLyricsFile.addEventListener('click', async () => {
+    try {
+      const dlg = await ipcRenderer.invoke('show-open-lyrics-dialog');
+      if (!dlg || dlg.canceled || !dlg.filePath) return;
+      selectedQuestLyricsFilePath = dlg.filePath;
+      if (questLyricsFileLabel) questLyricsFileLabel.textContent = path.basename(dlg.filePath);
+      if (btnQuestClearLyricsFile) btnQuestClearLyricsFile.classList.remove('hidden');
+    } catch {
+      // Ignore picker errors
+    }
+  });
+}
+
+if (btnQuestClearLyricsFile) {
+  btnQuestClearLyricsFile.addEventListener('click', () => {
+    selectedQuestLyricsFilePath = null;
+    if (questLyricsFileLabel) questLyricsFileLabel.textContent = 'None (Auto-Fetch)';
+    btnQuestClearLyricsFile.classList.add('hidden');
+  });
+}
+
 /**
  * Spawn `python_ml/transcribe_quest.py` in the background (with FIFO job queue support)
  * and stream `[QUEST_STATUS]` JSON progress!
@@ -11763,6 +11831,21 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
   const splitStems = queuedJob
     ? Boolean(queuedJob.splitStems)
     : (questSplitStemsCheckbox ? Boolean(questSplitStemsCheckbox.checked) : true);
+  const vocalSepPresetEl = document.getElementById('quest-vocal-sep-preset');
+  const dereverbCheckboxEl = document.getElementById('quest-dereverb-checkbox');
+  const lyricsLangEl = document.getElementById('quest-lyrics-lang-select');
+  const vocalSepPreset = queuedJob
+    ? (queuedJob.vocalSepPreset || 'standard')
+    : (vocalSepPresetEl?.value || 'standard');
+  const dereverbVocals = queuedJob
+    ? Boolean(queuedJob.dereverbVocals)
+    : Boolean(dereverbCheckboxEl?.checked);
+  const lyricsLang = queuedJob
+    ? (queuedJob.lyricsLang || 'auto')
+    : (lyricsLangEl?.value || 'auto');
+  const lyricsFilePath = queuedJob
+    ? (queuedJob.lyricsFilePath || null)
+    : selectedQuestLyricsFilePath;
   const isSelfTest = queuedJob ? Boolean(queuedJob.selfTest) : Boolean(selfTest);
   const modeLabel = arrangementMode === 'full-song' ? 'Full-Song Arrangement' : 'Piano Cover';
   const engineLabel = arrangementMode === 'full-song'
@@ -11784,7 +11867,11 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
       arrangementMode,
       transcriptionEngine,
       fullSongPipeline,
-      splitStems
+      splitStems,
+      vocalSepPreset,
+      dereverbVocals,
+      lyricsLang,
+      lyricsFilePath
     });
     updateQuestQueueUI();
     appendQuestLogLine(`[Queue +1] Added "${customTitle || (isSelfTest ? 'ML Self-Test' : rawUrlOrPath)}" to FIFO queue (${questJobQueue.length} waiting).`);
@@ -11806,17 +11893,17 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
   if (splitStems) {
     args.push('--split-stems');
   }
-  const vocalSepPresetEl = document.getElementById('quest-vocal-sep-preset');
-  const dereverbCheckboxEl = document.getElementById('quest-dereverb-checkbox');
-  const lyricsLangEl = document.getElementById('quest-lyrics-lang-select');
-  if (vocalSepPresetEl && vocalSepPresetEl.value && vocalSepPresetEl.value !== 'standard') {
-    args.push('--vocal-sep-preset', vocalSepPresetEl.value);
+  if (vocalSepPreset && vocalSepPreset !== 'standard') {
+    args.push('--vocal-sep-preset', vocalSepPreset);
   }
-  if (dereverbCheckboxEl && dereverbCheckboxEl.checked) {
+  if (dereverbVocals) {
     args.push('--dereverb-vocals');
   }
-  if (lyricsLangEl && lyricsLangEl.value && lyricsLangEl.value !== 'auto') {
-    args.push('--lyrics-lang', lyricsLangEl.value);
+  if (lyricsLang && lyricsLang !== 'auto') {
+    args.push('--lyrics-lang', lyricsLang);
+  }
+  if (lyricsFilePath && fs.existsSync(lyricsFilePath)) {
+    args.push('--lyrics-file', lyricsFilePath);
   }
 
   if (isSelfTest) {
@@ -11870,7 +11957,9 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
           const pct = typeof payload.progress === 'number' ? payload.progress : 50;
           const msg = payload.message || 'Processing audio...';
 
-          if (payload.stage === 'complete') {
+          if (payload.stage === 'warning') {
+            setQuestStageUI('warning', null, pct, msg);
+          } else if (payload.stage === 'complete') {
             setQuestStageUI('complete', 'Complete • Ingested!', 100, msg);
             if (payload.midi_path) {
               lastQuestTranscribedMidiPath = payload.midi_path;
@@ -11891,9 +11980,11 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
               starting: 'Starting...',
               downloading: 'Downloading Audio...',
               downloaded: 'Audio Ready',
+              converting_audio: 'Decoding Audio...',
               splitting_stems: 'Splitting 6 Stems...',
               transcribing: arrangementMode === 'full-song' ? 'Building Arrangement...' : 'Transcribing Notes...',
-              writing_midi: 'Writing .mid & Bundle...'
+              writing_midi: 'Writing .mid & Bundle...',
+              lyrics: 'Syncing Lyrics...'
             };
             setQuestStageUI('running', labelMap[payload.stage] || 'Working...', pct, msg);
           }
@@ -11928,14 +12019,16 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
         const nextJob = questJobQueue.shift();
         updateQuestQueueUI();
         setTimeout(() => {
+          activeQuestChildProcess = null;
           runQuestBoardTranscriber({ queuedJob: nextJob });
         }, 120);
+      } else {
+        activeQuestChildProcess = null;
+        if (btnSaveSongBundle) btnSaveSongBundle.disabled = false;
       }
     };
 
     child.on('error', (err) => {
-      activeQuestChildProcess = null;
-      if (btnSaveSongBundle) btnSaveSongBundle.disabled = false;
       setQuestStageUI('error', 'Spawn Failed', 0, `Could not launch Python: ${err.message}`);
       appendQuestLogLine(`[Error] ${err.message}`);
       launchNextQueuedJobIfAny();
@@ -11945,9 +12038,6 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
       if (stdoutBuffer.trim()) {
         processOutputLine(stdoutBuffer);
       }
-      activeQuestChildProcess = null;
-      if (btnSaveSongBundle) btnSaveSongBundle.disabled = false;
-
       if (code === 0) {
         setTimeout(() => scanWatchedDirectories(true), 150);
       } else if (questStatusBadge && !questStatusBadge.classList.contains('stage-error')) {
@@ -12111,13 +12201,31 @@ function cleanupOmrTempFiles() {
   activeOmrState.converted = null;
 }
 
+function killProcessTree(child) {
+  if (!child) return;
+  try {
+    if (process.platform === 'win32' && child.pid) {
+      const killer = spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], {
+        windowsHide: true,
+        stdio: 'ignore',
+        detached: true
+      });
+      if (typeof killer.unref === 'function') killer.unref();
+    } else {
+      child.kill('SIGTERM');
+    }
+  } catch {
+    try {
+      child.kill();
+    } catch {
+      // Ignore kill errors
+    }
+  }
+}
+
 function closeOmrReviewModal() {
   if (activeOmrState.child) {
-    try {
-      activeOmrState.child.kill();
-    } catch {
-      // Ignore kill error
-    }
+    killProcessTree(activeOmrState.child);
     activeOmrState.child = null;
   }
   cleanupOmrTempFiles();
@@ -12748,26 +12856,8 @@ window.addEventListener('beforeunload', () => {
   if (typeof closeOmrReviewModal === 'function') {
     closeOmrReviewModal();
   }
-  const child = activeQuestChildProcess;
-  if (child) {
-    try {
-      if (process.platform === 'win32' && child.pid) {
-        const killer = spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], {
-          windowsHide: true,
-          stdio: 'ignore',
-          detached: true
-        });
-        if (typeof killer.unref === 'function') killer.unref();
-      } else {
-        child.kill();
-      }
-    } catch {
-      try {
-        child.kill();
-      } catch {
-        // Ignore kill errors
-      }
-    }
+  if (activeQuestChildProcess) {
+    killProcessTree(activeQuestChildProcess);
     activeQuestChildProcess = null;
   }
 });
@@ -13253,8 +13343,16 @@ function closeBardAnnalsModal() {
   if (bardAnnalsModal) {
     bardAnnalsModal.classList.add('hidden');
   }
-  if (previousModalFocusElement && typeof previousModalFocusElement.focus === 'function') {
+  if (
+    previousModalFocusElement &&
+    typeof previousModalFocusElement.focus === 'function' &&
+    previousModalFocusElement.offsetParent !== null
+  ) {
     previousModalFocusElement.focus();
+  } else if (isTavernMenuVisible && btnMenuContinue && typeof btnMenuContinue.focus === 'function') {
+    btnMenuContinue.focus();
+  } else if (btnPlayPause && typeof btnPlayPause.focus === 'function') {
+    btnPlayPause.focus();
   }
 }
 
@@ -13279,8 +13377,16 @@ function closeHowToPlayModal() {
   if (howToPlayModal) {
     howToPlayModal.classList.add('hidden');
   }
-  if (previousModalFocusElement && typeof previousModalFocusElement.focus === 'function') {
+  if (
+    previousModalFocusElement &&
+    typeof previousModalFocusElement.focus === 'function' &&
+    previousModalFocusElement.offsetParent !== null
+  ) {
     previousModalFocusElement.focus();
+  } else if (isTavernMenuVisible && btnMenuContinue && typeof btnMenuContinue.focus === 'function') {
+    btnMenuContinue.focus();
+  } else if (btnPlayPause && typeof btnPlayPause.focus === 'function') {
+    btnPlayPause.focus();
   }
 }
 

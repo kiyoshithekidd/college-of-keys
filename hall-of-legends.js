@@ -18,6 +18,7 @@ function isQualifyingLegendRun({
   accompanimentMode = 'off',
   rehearsalLoopEnabled = false,
   encoreDrillActive = false,
+  usedDebugBoost = false,
   totalAttempts = 0,
   totalNotes = 0
 } = {}) {
@@ -28,6 +29,7 @@ function isQualifyingLegendRun({
   if (accompanimentMode === 'auto-both') return false;
   if (rehearsalLoopEnabled) return false;
   if (encoreDrillActive) return false;
+  if (usedDebugBoost) return false;
 
   const attempts = Number(totalAttempts) || 0;
   if (attempts <= 0) return false;

@@ -1708,6 +1708,12 @@
               <span>&#10024; <strong>De-Reverb before Vocal Pitch Tracking</strong> (cleaner CREPE melody on reverb-heavy ballads; requires optional <code>audio-separator</code>)</span>
             </label>
           </div>
+          <div class="quest-engine-option-row quest-pro-options-row">
+            <label for="btn-quest-pick-lyrics-file">Known Lyrics</label>
+            <button id="btn-quest-pick-lyrics-file" type="button" class="tavern-btn" title="Optional plain-text or .lrc lyrics file to force-align against vocals (--lyrics-file)">&#128196; Pick Lyrics (.txt/.lrc)</button>
+            <span id="quest-lyrics-file-label" class="quest-file-label" style="opacity:0.8;font-size:0.78rem;">None (Auto-Fetch)</span>
+            <button id="btn-quest-clear-lyrics-file" type="button" class="tavern-btn hidden" title="Clear selected lyrics file">&#10005;</button>
+          </div>
 
           <div class="quest-action-row">
             <button id="btn-run-quest-url" class="tavern-btn tavern-btn-cast quest-btn-main" title="Download YouTube or local audio, split stems, and transcribe into ./Imports">

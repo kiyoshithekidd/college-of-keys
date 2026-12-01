@@ -24,6 +24,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -1290,6 +1291,8 @@ def try_full_song_demucs_crepe_arrangement(
     song_title: str = "Transcribed Spell",
     existing_stems_map: dict = None,
     stem_tracks: dict = None,
+    vocal_sep_preset: str = "standard",
+    dereverb_vocals: bool = False,
 ):
     """
     Issue #146: Full-Song Arrangement pipeline using:
@@ -1307,7 +1310,22 @@ def try_full_song_demucs_crepe_arrangement(
     if not stems or not Path(stems["vocals"]).exists() or not Path(stems["other"]).exists():
         return None
 
-    rh_notes, tracker_name = extract_vocal_melody_crepe(Path(stems["vocals"]))
+    # Honor RoFormer and Pre-CREPE De-Reverb even when 6-stem separation was skipped (#199)
+    if vocal_sep_preset == "roformer" and not stems.get("vocals_lead"):
+        roformer_out = try_separate_vocals_roformer(
+            source_wav, tmp_dir / "roformer_fullsong", tmp_dir, include_instrumental=False
+        )
+        if roformer_out:
+            stems = dict(stems)
+            stems.update(roformer_out)
+    if dereverb_vocals and not stems.get("_vocals_for_pitch"):
+        dry_vocals = try_dereverb_vocals_for_pitch(Path(stems["vocals"]), tmp_dir)
+        if dry_vocals and dry_vocals.exists():
+            stems = dict(stems)
+            stems["_vocals_for_pitch"] = dry_vocals
+
+    crepe_vocal_input = Path(stems.get("_vocals_for_pitch") or stems.get("vocals_lead") or stems["vocals"])
+    rh_notes, tracker_name = extract_vocal_melody_crepe(crepe_vocal_input)
     log_status("transcribing", "Extracting Left-Hand chords & bass from separated harmony stems...", 76)
     lh_notes, detected_bpm = extract_harmony_chords_from_stems(
         Path(stems["other"]),
@@ -2030,7 +2048,7 @@ def measure_audio_loudness_lufs(audio_path: Path) -> float:
             "-f", "null",
             "-"
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         stderr_txt = proc.stderr or ""
         json_match = re.search(r'\{[\s\S]*?"input_i"[\s\S]*?\}', stderr_txt)
         if not json_match:
@@ -2452,38 +2470,40 @@ def _align_known_lyrics_to_vocals(vocals_wav: Path, plain_lyrics_text: str, lang
         return ""
 
     lang_arg = None if (not language or language == "auto") else language
+    result = None
     for device in ("cuda", "cpu"):
         try:
             log_status("lyrics", f"Aligning known lyrics to vocals.wav via stable-ts ({device})...", 92)
             model = stable_whisper.load_model("base", device=device)
             result = model.align(str(vocals_wav), plain_lyrics_text, language=lang_arg)
-            lines_out = []
-            for seg in getattr(result, "segments", []) or []:
-                words = getattr(seg, "words", None) or []
-                if words:
-                    seg_start = _format_lrc_ts(float(getattr(words[0], "start", seg.start) or 0.0))
-                    word_tokens = []
-                    for w in words:
-                        w_txt = str(getattr(w, "word", "") or "").strip()
-                        if not w_txt:
-                            continue
-                        w_ts = _format_lrc_ts(float(getattr(w, "start", seg.start) or 0.0), angled=True)
-                        word_tokens.append(f"{w_ts} {w_txt}")
-                    if word_tokens:
-                        lines_out.append(f"{seg_start} {' '.join(word_tokens)}")
-                else:
-                    s_txt = str(getattr(seg, "text", "") or "").strip()
-                    if s_txt:
-                        lines_out.append(f"{_format_lrc_ts(float(getattr(seg, 'start', 0.0) or 0.0))} {s_txt}")
-            if lines_out:
-                return "\n".join(lines_out) + "\n"
+            break
         except Exception as exc:
             if device == "cuda":
                 log_status("warning", f"CUDA forced alignment fallback to CPU: {exc}", 92)
-                continue
-            return ""
-    return ""
+            else:
+                log_status("warning", f"CPU forced alignment unavailable ({exc}); keeping plain/auto lyrics.", 92)
 
+    if result is None:
+        return ""
+    lines_out = []
+    for seg in getattr(result, "segments", []) or []:
+        words = getattr(seg, "words", None) or []
+        if words:
+            seg_start = f"[{_format_lrc_ts(float(getattr(words[0], 'start', seg.start) or 0.0))}]"
+            word_tokens = []
+            for w in words:
+                w_txt = str(getattr(w, "word", "") or "").strip()
+                if not w_txt:
+                    continue
+                w_ts = f"<{_format_lrc_ts(float(getattr(w, 'start', seg.start) or 0.0))}>"
+                word_tokens.append(f"{w_ts} {w_txt}")
+            if word_tokens:
+                lines_out.append(f"{seg_start} {' '.join(word_tokens)}")
+        else:
+            s_txt = str(getattr(seg, "text", "") or "").strip()
+            if s_txt:
+                lines_out.append(f"[{_format_lrc_ts(float(getattr(seg, 'start', 0.0) or 0.0))}] {s_txt}")
+    return "\n".join(lines_out) + "\n" if lines_out else ""
 
 def fetch_synced_lyrics_for_import(
     title: str,
@@ -2743,6 +2763,11 @@ def generate_self_test_wav(wav_path: Path):
 # ============================================================================
 
 def main():
+    # Ensure POSIX SIGTERM runs finally blocks and TemporaryDirectory cleanup (#213)
+    try:
+        signal.signal(signal.SIGTERM, lambda *_args: sys.exit(143))
+    except Exception:
+        pass
     parser = argparse.ArgumentParser(
         description="College of Keys — Phase 8 YouTube/Audio-to-MIDI ML Pipeline & Issue #76 Clean Audio Fetcher"
     )
@@ -2878,11 +2903,19 @@ def main():
                     if stem_source_wav and Path(stem_source_wav).exists():
                         stems_dir = output_dir / f"{safe_base}_stems"
                         stems_map = separate_audio_into_6_stems(Path(stem_source_wav), stems_dir, tmp_dir)
+                        if args.vocal_sep_preset == "roformer":
+                            roformer_stems = try_separate_vocals_roformer(
+                                Path(stem_source_wav), stems_dir, tmp_dir, include_instrumental=not bool(stems_map)
+                            )
+                            if roformer_stems:
+                                stems_map = stems_map or {}
+                                stems_map.update(roformer_stems)
                         if stems_map and stems_map.get("vocals"):
                             vocal_sub = try_split_lead_and_backing_vocals(Path(stems_map["vocals"]), stems_dir, tmp_dir)
                             if vocal_sub:
                                 stems_map.update(vocal_sub)
-                        stems_payload = {k: str(v) for k, v in stems_map.items()}
+                        stems_payload = {k: str(v) for k, v in stems_map.items() if not k.startswith("_")}
+                loudness_gain_db = measure_audio_loudness_lufs(dest_backing_path) if dest_backing_path.exists() else 0.0
                 log_status(
                     "complete",
                     f"Clean Backing Audio ready in Imports/: {dest_backing_path.name}",
@@ -2892,6 +2925,7 @@ def main():
                         "midi_path": None,
                         "backing_path": str(dest_backing_path) if dest_backing_path.exists() else None,
                         "stems": stems_payload,
+                        "loudnessGainDb": loudness_gain_db,
                         "audio_only": True,
                         "engine": "yt-dlp-audio-only",
                     },
@@ -2900,6 +2934,7 @@ def main():
 
             dest_midi_path = output_dir / f"{safe_base}.mid"
             dest_backing_path = None
+            created_stems_dir = None
 
             # 1. Decode input audio (.webm/.m4a/.mp3/.wav) to 22050Hz mono 16-bit PCM .wav first
             #    so both Spotify basic-pitch (via soundfile) and fallback DSP can read it cleanly!
@@ -2927,6 +2962,7 @@ def main():
             stem_tracks = None
             if args.split_stems and has_pcm_wav:
                 stems_dir = output_dir / f"{safe_base}_stems"
+                stems_dir_existed_before = stems_dir.exists()
                 stereo_stem_input = tmp_dir / "decoded_stereo_44k.wav"
                 if dest_backing_path and dest_backing_path.exists() and dest_backing_path.suffix.lower() == ".wav":
                     stem_source_wav = dest_backing_path
@@ -2935,6 +2971,8 @@ def main():
                 else:
                     stem_source_wav = pcm_wav
                 stems_map = separate_audio_into_6_stems(stem_source_wav, stems_dir, tmp_dir)
+                if not stems_dir_existed_before and stems_dir.exists():
+                    created_stems_dir = stems_dir
                 if args.vocal_sep_preset == "roformer":
                     roformer_stems = try_separate_vocals_roformer(
                         stem_source_wav, stems_dir, tmp_dir, include_instrumental=not bool(stems_map)
@@ -2976,6 +3014,8 @@ def main():
                         song_title=title,
                         existing_stems_map=stems_map if stems_map else None,
                         stem_tracks=stem_tracks,
+                        vocal_sep_preset=args.vocal_sep_preset,
+                        dereverb_vocals=bool(args.dereverb_vocals),
                     )
                     if demucs_engine:
                         used_engine = demucs_engine
@@ -3135,7 +3175,19 @@ def main():
             )
             return 0
 
-    except Exception as err:
+    except BaseException as err:
+        # Roll back newly created Imports/ backing WAV and *_stems/ directory if MIDI failed (#213)
+        try:
+            midi_missing = 'dest_midi_path' in locals() and dest_midi_path and not Path(dest_midi_path).exists()
+            if midi_missing:
+                if 'dest_backing_path' in locals() and dest_backing_path and Path(dest_backing_path).exists():
+                    Path(dest_backing_path).unlink(missing_ok=True)
+                if 'created_stems_dir' in locals() and created_stems_dir and Path(created_stems_dir).exists():
+                    shutil.rmtree(created_stems_dir, ignore_errors=True)
+        except Exception:
+            pass
+        if isinstance(err, SystemExit):
+            raise
         log_status("error", str(err), 0)
         sys.stderr.write(f"Error: {err}\n")
         return 1
