@@ -1,6 +1,6 @@
 # College of Keys — Progress & Roadmap
 
-Last Updated: 2026-12-01 (v1.15.0)
+Last Updated: 2026-12-01 (v1.15.1)
 
 ## Completed & Merged to `main`
 - **Bug Backlog & Maintenance:** `#98`–`#105`, `#107`, `#110`, `#121` (Electron `v45.3.4` runtime upgrade), `#122`

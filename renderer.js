@@ -7191,8 +7191,10 @@ function dropTestMidiIntoImports() {
  * otherwise fall back to the Built-In Demo Spell so the Spell Highway is immediately playable (Issue #34).
  */
 function tryAutoLoadWorkspaceMidi() {
+  if (typeof restoreLastSong === 'function' && restoreLastSong()) {
+    return;
+  }
   const searchDirs = [
-    path.join(__dirname, 'Midi Test Files'),
     path.join(__dirname, 'Imports'),
     __dirname
   ];
@@ -9853,11 +9855,16 @@ if (highwayInstrumentSelect) {
   highwayInstrumentSelect.addEventListener('change', (e) => {
     const val = e.target.value;
     assignSongTracksAndDifficulty(val, { autoSyncStemMute: true });
-    const instObj = HIGHWAY_INSTRUMENTS.find((inst) => `instrument-${inst.id}` === val);
-    if (instObj) {
-      showGrimoireToast(`${instObj.icon} Switched to ${instObj.label}${currentSong?.stems ? ` (${instObj.shortLabel} stem muted for live play-along)` : ''}`);
-    } else if (val === 'full-song-arrangement') {
-      showGrimoireToast('\uD83C\uDFA4 Switched to Full-Song Arrangement (RH Melody + LH Chords)');
+    if (val === 'instrument-vocals') {
+      setStageViewMode('karaoke');
+      showGrimoireToast('\uD83C\uDFA4 Switched to Vocal Lead — Karaoke Mode!');
+    } else {
+      const instObj = HIGHWAY_INSTRUMENTS.find((inst) => `instrument-${inst.id}` === val);
+      if (instObj) {
+        showGrimoireToast(`${instObj.icon} Switched to ${instObj.label}${currentSong?.stems ? ` (${instObj.shortLabel} stem muted for live play-along)` : ''}`);
+      } else if (val === 'full-song-arrangement') {
+        showGrimoireToast('\uD83C\uDFA4 Switched to Full-Song Arrangement (RH Melody + LH Chords)');
+      }
     }
     e.target.blur();
   });

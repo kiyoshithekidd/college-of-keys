@@ -1537,6 +1537,17 @@ app.whenReady().then(async () => {
       );
       hideTavernMenu();
 
+      // Switching Highway selector to Vocals switches stage to Karaoke mode
+      const hwySelEl = document.getElementById('highway-instrument-select');
+      let vocalSelectSwitchesToKaraoke = true;
+      if (hwySelEl && Array.from(hwySelEl.options).some((o) => o.value === 'instrument-vocals')) {
+        hwySelEl.value = 'instrument-vocals';
+        hwySelEl.dispatchEvent(new Event('change'));
+        vocalSelectSwitchesToKaraoke = stageViewMode === 'karaoke';
+        setStageViewMode('highway');
+        assignSongTracksAndDifficulty('auto-piano');
+      }
+
       checks.tavernAndStageUxPolish = Boolean(
         settingsOpenedOverTavern &&
         settingsTabSwitched &&
@@ -1544,7 +1555,8 @@ app.whenReady().then(async () => {
         questOverTavern &&
         grimoireOverTavern &&
         sourcingOpenedFromGrimoire &&
-        careerPillsSurfaced
+        careerPillsSurfaced &&
+        vocalSelectSwitchesToKaraoke
       );
 
       return checks;
