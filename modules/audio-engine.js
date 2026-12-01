@@ -278,6 +278,10 @@ function createAudioEngineModule(deps) {
     }
     if (btnSyncAudition) {
       btnSyncAudition.textContent = '\uD83D\uDD0A Audition 0:00';
+      btnSyncAudition.classList.remove('is-auditioning');
+    }
+    if (btnSyncMarkBeat1) {
+      btnSyncMarkBeat1.classList.remove('is-armed');
     }
     if (btnSyncMarkBeat1) {
       btnSyncMarkBeat1.textContent = '\uD83C\uDFAF Mark Beat 1';
@@ -315,7 +319,8 @@ function createAudioEngineModule(deps) {
     const seq = ++deps.auditionRequestSeq;
     deps.isAuditionPending = true;
     pausePlayback();
-    if (btnSyncAudition) btnSyncAudition.textContent = '\u23F9 Stop Audition';
+    if (btnSyncAudition) { btnSyncAudition.textContent = '\u23F9 Stop Audition'; btnSyncAudition.classList.add('is-auditioning'); }
+    if (btnSyncMarkBeat1) btnSyncMarkBeat1.classList.add('is-armed');
     if (syncStatusHint) syncStatusHint.textContent = 'Starting audition from 0:00\u2026';
 
     let el = null;
@@ -362,7 +367,8 @@ function createAudioEngineModule(deps) {
 
       deps.audioAuditionEl = el;
       audioAuditionStartedAtMs = performance.now();
-      if (btnSyncAudition) btnSyncAudition.textContent = '\u23F9 Stop Audition';
+      if (btnSyncAudition) { btnSyncAudition.textContent = '\u23F9 Stop Audition'; btnSyncAudition.classList.add('is-auditioning'); }
+    if (btnSyncMarkBeat1) btnSyncMarkBeat1.classList.add('is-armed');
 
       await el.play();
       if (seq !== deps.auditionRequestSeq || el._disposed || deps.currentSong !== targetSong) {

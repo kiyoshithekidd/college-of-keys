@@ -1,26 +1,26 @@
 # College of Keys — Context
 
-## Architecture
-- Platform: Electron (Node.js + Chromium)
-- UI: Vanilla JS (ES6+), HTML5 Canvas (60 FPS), CSS3 (Tavern Dark Mode)
-- Audio: Tone.js polyphonic synthesis (persistent `Tone.PolySynth` voice pool + `Tone.Transport` + optional synced backing audio/tracks)
-- MIDI: Native Web MIDI API (61-key, C2=36 to C7=96) + Mouse/QWERTY fallback for testing
-- File Parser: `@tonejs/midi` (Non-destructive: preserves all tracks so Piano is mapped to Track 1/Track 2 by default, any track can be selected, and remaining tracks act as a toggleable "Backing Band")
-- ML Transcriber: Standalone Python CLI (`yt-dlp` + `basic-pitch` + backing audio/stems) outputting to `/Imports`
+## Architecture (v1.14.0)
+- Platform: Electron (`v45.3.4`, Node.js + Chromium)
+- UI: Vanilla JS (ES6+) modularized across `renderer.js` and `modules/` (`audio-engine.js`, `spellbook-ui.js`, `highway-renderer.js`, `performance-modal.js`, `arcane-drills-ui.js`), HTML5 Canvas (60 FPS), VexFlow 5 + Bravura sheet music (`notation-engine.js`), Three.js + `cannon-es` 3D d20 (`d20-roller.js`), CSS3 (Tavern Dark Mode)
+- Audio & MIDI: `tone` and `@tonejs/midi` loaded directly from `node_modules/` (no duplicate `vendor/` copies); persistent `Tone.PolySynth` / `Tone.Sampler` voice pool + `Tone.Transport`, Web MIDI Input & Output (`midi-output.js`), external instrument input (`instrument-input.js`), 6-stem AI play-along mixer, Stereo Mid/Side + UVR vocal harmony DSP (`vocal-harmony-dsp.js`), `±6 st` Karaoke pitch shift (`karaoke-pitch-shift.js`), and `-14 LUFS` loudness normalization (`loudness-normalizer.js`)
+- Song Formats & Storage: `.mid`, MusicXML (`.musicxml`/`.xml`/`.mxl` via `musicxml-converter.js`), community `.txt` syllable-timed vocal charts (`txt-vocal-chart.js`), `.lrc` synced lyrics (`lyrics-fetcher.js`, `lyrics-sync-editor.js`), atomic `<Base>.bundle.json` sidecars (`song-bundle.js`), and 1-click Save Backup (`save-backup.js`: 4 JSON stores + 22 `localStorage` keys)
+- Python ML Pipelines: Standalone CLIs (`python_ml/transcribe_quest.py` for `yt-dlp` + `basic-pitch`/`Transkun V2`/`Demucs`+`CREPE`/Mel-Band RoFormer/De-Reverb/`stable-ts`/`faster-whisper`, and `python_ml/omr_import.py` for `homr` + `pypdfium2` sheet-music OMR) outputting to `/Imports`
+- Tests: Automated Node unit + Python `unittest` + isolated headless Electron DOM regression suite (`npm test`, or fast `node tests/run-tests.js --unit-only`)
 
 ## Core State Machine
-- Modes: Wait Mode (pauses at strike line) vs. Arcade Mode (continuous)
+- Stage Views: `Highway` | `Split` (Grand-Staff Sheet Music + Highway) | `Score` | `Karaoke` (Spell-Singing) + `Arcane Drills` Warmup Dojo
+- Modes: Wait Mode (pauses at strike line with 100ms chord roll forgiveness) vs. Arcade/Rhythm Mode (with tier-scaled Tavern Crowd Meter & optional Boo-Off)
 - Play-Along Routing:
   - Unified 1-Click Practice Mode Selector (`#practice-mode-select`: Both Hands, Right Hand + Auto Left, Right Hand Solo, Left Hand + Auto Right, Left Hand Solo, Listen Only)
-  - Backing Band Toggle (`Solo Piano` vs. `Full Band / Song Play-Along` like Rock Band)
-- Chord Forgiveness: 100ms grace window
-- Difficulty: Notes Per Second (NPS) -> Cantrip to 9th-Level Spell
-- Progression: Spell Chain combo, Bardic Inspiration (50 combo), Leveling XP & Titles
+  - Backing Band Toggle (`Solo Piano` vs. `Full Band / Song Play-Along`) + 6-Stem AI Play-Along Mixer
+- Difficulty: Notes Per Second (NPS) -> 10 D&D Spellbook Tiers (Cantrip to 9th-Level Spell)
+- Progression: Spell Chain combo, Bardic Inspiration meter & Combo Shield, 3D d20 Performance Check, Hall of Legends, Bard Colleges, 4-Act Story Campaign, Setlists, Achievements, and separate Piano (`Lvl 40 Grand Skald`) & Vocal XP pools
 
 ## Directives
 - Follow Micro-Targeted Operations: edit only requested files.
-- Consult and update `Gemini.md`, `progress.md`, `context.md`, `README.md`, and `CHANGELOG.md` at every phase.
-- Wait for explicit user confirmation ("Testing successful") before advancing phases.
+- Consult and update `Gemini.md`, `progress.md`, `context.md`, `README.md`, and `CHANGELOG.md` at every release.
+- Run `npm test` (and `py_compile` for Python changes) before merging or releasing.
 
 ## Persona Mapping, Prioritization & Roadmap Engine
 Persona mapping ([`PERSONAS.md`](./PERSONAS.md)) is the foundational product, prioritization, and roadmapping engine for College of Keys. Every decision, next phase, GitHub issue, and bug triage must be justified through this lens:

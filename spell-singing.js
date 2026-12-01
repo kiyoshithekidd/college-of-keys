@@ -972,12 +972,15 @@ function renderSpellSingingStage(ctx, width, height, {
 } = {}) {
   if (!ctx || width <= 0 || height <= 0) return;
 
-  // 1. Warm Tavern Obsidian & Deep Velvet Stage Backdrop
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-  bgGrad.addColorStop(0, '#120d0a');
-  bgGrad.addColorStop(0.5, '#1a1216');
-  bgGrad.addColorStop(1, '#0c0907');
-  ctx.fillStyle = bgGrad;
+  // 1. Warm Tavern Obsidian & Deep Velvet Stage Backdrop (cached by height, #242)
+  if (!renderSpellSingingStage._bgCache || renderSpellSingingStage._bgCache.ctx !== ctx || renderSpellSingingStage._bgCache.height !== height) {
+    const g = ctx.createLinearGradient(0, 0, 0, height);
+    g.addColorStop(0, '#120d0a');
+    g.addColorStop(0.5, '#1a1216');
+    g.addColorStop(1, '#0c0907');
+    renderSpellSingingStage._bgCache = { ctx, height, grad: g };
+  }
+  ctx.fillStyle = renderSpellSingingStage._bgCache.grad;
   ctx.fillRect(0, 0, width, height);
 
   const notes = vocalChart?.notes || [];
@@ -1027,10 +1030,24 @@ function renderSpellSingingStage(ctx, width, height, {
   const minVisibleTime = currentTime - (playheadX / pxPerSec) - 0.5;
   const maxVisibleTime = currentTime + ((width - playheadX) / pxPerSec) + 0.5;
 
+  // Binary-search first vocal note that could be visible (#242)
+  let firstVisIdx = 0;
+  if (notes.length > 16) {
+    let lo = 0;
+    let hi = notes.length;
+    const searchTime = minVisibleTime - 6.0;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (notes[mid].time < searchTime) lo = mid + 1;
+      else hi = mid;
+    }
+    firstVisIdx = Math.max(0, lo - 1);
+  }
+
   // 4a. Issue #160: Draw smooth cubic Bezier Pitch-Slide ("Portamento") Connector Ribbons
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < notes.length - 1; i++) {
+  for (let i = firstVisIdx; i < notes.length - 1; i++) {
     const n = notes[i];
     if (!n.slideToNext || n.isRap) continue;
     const next = notes[i + 1];
@@ -1063,7 +1080,7 @@ function renderSpellSingingStage(ctx, width, height, {
 
   // 4b. Target Vocal Melody Capsules scrolling right-to-left
   let lastLabelRightX = -Infinity;
-  for (let i = 0; i < notes.length; i++) {
+  for (let i = firstVisIdx; i < notes.length; i++) {
     const n = notes[i];
     if (n.time > maxVisibleTime) break;
     if (n.endTime < minVisibleTime) continue;
@@ -1074,11 +1091,13 @@ function renderSpellSingingStage(ctx, width, height, {
     const radius = Math.min(barHeight / 2, w / 2, 11);
 
     ctx.save();
-    if (n.isGolden) {
-      ctx.shadowColor = 'rgba(255, 215, 0, 0.65)';
-      ctx.shadowBlur = 10;
-    }
     drawRoundedRectPath(ctx, x, yTop, w, barHeight, radius);
+    if (n.isGolden) {
+      // Lightweight two-pass gold halo stroke instead of expensive 2D shadowBlur (#242)
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.26)';
+      ctx.stroke();
+    }
     if (n.isRap) {
       ctx.fillStyle = n.isGolden ? 'rgba(245, 158, 11, 0.28)' : 'rgba(168, 85, 247, 0.24)';
     } else {
@@ -1166,12 +1185,15 @@ function renderSpellSingingStage(ctx, width, height, {
     ctx.restore();
   }
 
-  // 6. Glowing Vertical Sing Playhead Line
-  const headGrad = ctx.createLinearGradient(0, 0, 0, height);
-  headGrad.addColorStop(0, 'rgba(255, 215, 0, 0.15)');
-  headGrad.addColorStop(0.5, 'rgba(255, 215, 0, 0.95)');
-  headGrad.addColorStop(1, 'rgba(255, 215, 0, 0.15)');
-  ctx.strokeStyle = headGrad;
+  // 6. Glowing Vertical Sing Playhead Line (cached by height, #242)
+  if (!renderSpellSingingStage._headCache || renderSpellSingingStage._headCache.ctx !== ctx || renderSpellSingingStage._headCache.height !== height) {
+    const hg = ctx.createLinearGradient(0, 0, 0, height);
+    hg.addColorStop(0, 'rgba(255, 215, 0, 0.15)');
+    hg.addColorStop(0.5, 'rgba(255, 215, 0, 0.95)');
+    hg.addColorStop(1, 'rgba(255, 215, 0, 0.15)');
+    renderSpellSingingStage._headCache = { ctx, height, grad: hg };
+  }
+  ctx.strokeStyle = renderSpellSingingStage._headCache.grad;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(playheadX, 0);

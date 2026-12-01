@@ -223,6 +223,8 @@ function createD20TrayRoller(containerEl, { onBounce, onSettled, reducedMotion =
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(width, height);
+  renderer.domElement.style.maxWidth = '100%';
+  renderer.domElement.style.height = 'auto';
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   containerEl.appendChild(renderer.domElement);
@@ -459,13 +461,9 @@ function createD20TrayRoller(containerEl, { onBounce, onSettled, reducedMotion =
     rafId = requestAnimationFrame(tick);
   }
 
-  if (reducedMotion) {
-    fastSettle();
-  } else {
-    syncMeshToBody();
-    renderer.render(scene, camera);
-    rafId = requestAnimationFrame(tick);
-  }
+  syncMeshToBody();
+  renderer.render(scene, camera);
+  rafId = requestAnimationFrame(tick);
 
   function dispose() {
     if (disposed) return;
@@ -495,6 +493,9 @@ function createD20TrayRoller(containerEl, { onBounce, onSettled, reducedMotion =
     }
     if (keyLight && typeof keyLight.dispose === 'function') {
       keyLight.dispose();
+    }
+    if (rimLight && typeof rimLight.dispose === 'function') {
+      rimLight.dispose();
     }
     renderer.dispose();
     if (typeof renderer.forceContextLoss === 'function') {

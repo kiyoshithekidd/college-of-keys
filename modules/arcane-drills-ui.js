@@ -253,9 +253,16 @@ function createArcaneDrillsUI(deps) {
     if (typeof requestCanvasRender === 'function') requestCanvasRender();
   }
 
+  const IDLE_DRILL_HIGHLIGHTS = Object.freeze({
+    active: false,
+    targetMap: null,
+    contextPitchClasses: null,
+    wrongFlashMidi: null
+  });
+
   function getDrillKeyHighlights() {
     if (!active || !session || !currentDrill) {
-      return { active: false, targetMap: null, contextPitchClasses: null, wrongFlashMidi: null };
+      return IDLE_DRILL_HIGHLIGHTS;
     }
     const p = session.getProgress();
     const targetMap = new Map();

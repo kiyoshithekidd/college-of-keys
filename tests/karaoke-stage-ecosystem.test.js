@@ -130,9 +130,27 @@ test('#174 clampKaraokeKeyShift, PitchShiftBus, and shifted vocal target scoring
   assert.equal(formatKeyShiftLabel(3), '+3 st');
   assert.equal(formatKeyShiftLabel(-2), '-2 st');
 
-  const bus = createKaraokePitchShiftBus({});
+  let connectedToPitch = 0;
+  let connectedToDest = 0;
+  class FakePitchShift {
+    constructor(opts) { this.pitch = opts.pitch; }
+    toDestination() {}
+    dispose() {}
+  }
+  const fakeDest = { isDest: true };
+  const fakeSrc = {
+    connect(target) { if (target === fakeDest) connectedToDest += 1; },
+    disconnect() {}
+  };
+  const bus = createKaraokePitchShiftBus({
+    Tone: { PitchShift: FakePitchShift, connect: () => { connectedToPitch += 1; } },
+    audioContext: { destination: fakeDest, createMediaElementSource: () => fakeSrc }
+  });
+  assert.equal(bus.attachMediaElement({ id: 'vocals' }), true);
+  assert.equal(connectedToDest, 1, '0 st must route directly to destination');
   assert.equal(bus.setSemitones(4), 4);
   assert.equal(bus.getSemitones(), 4);
+  assert.equal(connectedToPitch, 1, 'non-zero shift must route through PitchShift');
   assert.equal(bus.setSemitones(9), 6);
   bus.dispose();
 

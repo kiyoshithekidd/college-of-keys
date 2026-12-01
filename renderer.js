@@ -2209,6 +2209,8 @@ function assignSongTracksAndDifficulty(mode = 'auto-piano', { autoSyncStemMute =
 
   currentSong.track1Notes = foldedT1.notes;
   currentSong.track2Notes = foldedT2.notes;
+  currentSong.track1MaxDuration = foldedT1.notes.reduce((m, n) => (n.duration > m ? n.duration : m), 0);
+  currentSong.track2MaxDuration = foldedT2.notes.reduce((m, n) => (n.duration > m ? n.duration : m), 0);
   currentSong.totalNotes = foldedT1.notes.length + foldedT2.notes.length;
   currentSong.foldedNotesCount = foldedT1.foldedCount + foldedT2.foldedCount;
   currentSong._computedMidiChordMarkers = null;
@@ -6322,7 +6324,6 @@ const spellbookUI = createSpellbookUI({
   showGrimoireToast,
   loadGrimoireEntry: (entry) => loadGrimoireEntry(entry),
   resetPlaybackToStart, updateTavernMenuStats,
-  openSongBundleModal: (entry) => openSongBundleModal(entry),
   get currentSong() { return currentSong; },
   set currentSong(v) { currentSong = v; },
   get currentSpellbookTierIndex() { return currentSpellbookTierIndex; },
@@ -8384,12 +8385,33 @@ function syncVocalMixUI() {
   if (popReadout) popReadout.textContent = lyStrLong;
 }
 
-function updateCurrentSongVocalMix(patch = {}) {
+let vocalMixPersistTimer = null;
+function flushPendingVocalMixPersist() {
+  if (vocalMixPersistTimer) {
+    clearTimeout(vocalMixPersistTimer);
+    vocalMixPersistTimer = null;
+    persistCurrentSongCalibration();
+  }
+}
+
+function updateCurrentSongVocalMix(patch = {}, { debouncePersist = false } = {}) {
   if (!currentSong) return;
   const cur = normalizeVocalMix(currentSong.vocalMix);
   currentSong.vocalMix = normalizeVocalMix({ ...cur, ...patch });
   applyCurrentStemMixToAudioElements();
-  persistCurrentSongCalibration();
+  if (debouncePersist) {
+    if (vocalMixPersistTimer) clearTimeout(vocalMixPersistTimer);
+    vocalMixPersistTimer = setTimeout(() => {
+      vocalMixPersistTimer = null;
+      persistCurrentSongCalibration();
+    }, 200);
+  } else {
+    if (vocalMixPersistTimer) {
+      clearTimeout(vocalMixPersistTimer);
+      vocalMixPersistTimer = null;
+    }
+    persistCurrentSongCalibration();
+  }
   syncVocalMixUI();
 }
 
@@ -8414,12 +8436,12 @@ const btnVocalMixBar = document.getElementById('btn-vocal-mix-bar');
 
 if (karaokeLeadSliderEl) {
   karaokeLeadSliderEl.addEventListener('input', (e) => {
-    updateCurrentSongVocalMix({ leadVolume: Number(e.target.value) / 100 });
+    updateCurrentSongVocalMix({ leadVolume: Number(e.target.value) / 100 }, { debouncePersist: true });
   });
 }
 if (syncLeadSliderEl) {
   syncLeadSliderEl.addEventListener('input', (e) => {
-    updateCurrentSongVocalMix({ leadVolume: Number(e.target.value) / 100 });
+    updateCurrentSongVocalMix({ leadVolume: Number(e.target.value) / 100 }, { debouncePersist: true });
   });
 }
 if (btnKaraokeLeadMute) {
@@ -12906,6 +12928,7 @@ window.addEventListener('beforeunload', () => {
     try { currentSong.karaokePitchShiftBus.dispose(); } catch {}
     currentSong.karaokePitchShiftBus = null;
   }
+  flushPendingVocalMixPersist();
   flushMidiOutputAllNotesOff();
   stopAudioAudition();
   stopGrimoirePreview();
