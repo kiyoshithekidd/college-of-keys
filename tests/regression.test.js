@@ -1479,6 +1479,74 @@ app.whenReady().then(async () => {
         windowMouseupClearedScrub
       );
 
+      // Issues #260-#263: v1.15.0 Tavern & Stage UX Polish
+      showTavernMenu();
+      const tavernMenuEl = document.getElementById('tavern-main-menu');
+      const btnMenuSettingsEl = document.getElementById('btn-menu-settings');
+      const settingsModalEl = document.getElementById('settings-modal');
+      const sourcingModalEl = document.getElementById('grimoire-sourcing-modal');
+      const questModalEl = document.getElementById('quest-board-modal');
+      const spellbookModalEl = document.getElementById('grimoire-spellbook-modal');
+
+      // #261: Opening Settings from Tavern keeps Tavern visible and switches tabs
+      btnMenuSettingsEl.click();
+      const settingsOpenedOverTavern = Boolean(
+        settingsModalEl && !settingsModalEl.classList.contains('hidden') &&
+        tavernMenuEl && !tavernMenuEl.classList.contains('hidden')
+      );
+      document.getElementById('btn-settings-tab-midi').click();
+      const settingsTabSwitched = Boolean(
+        !document.getElementById('settings-tab-panel-midi').classList.contains('hidden') &&
+        document.getElementById('settings-tab-panel-audio').classList.contains('hidden')
+      );
+      document.getElementById('btn-close-settings').click();
+      const settingsClosedBackToTavern = Boolean(
+        settingsModalEl.classList.contains('hidden') &&
+        !tavernMenuEl.classList.contains('hidden')
+      );
+
+      // #262: Opening Quest Board & Grimoire from Tavern keeps Tavern visible behind modals
+      document.getElementById('btn-menu-quest-board').click();
+      const questOverTavern = Boolean(
+        questModalEl && !questModalEl.classList.contains('hidden') &&
+        !tavernMenuEl.classList.contains('hidden')
+      );
+      document.getElementById('btn-close-quest-board').click();
+
+      document.getElementById('btn-menu-grimoire').click();
+      const grimoireOverTavern = Boolean(
+        spellbookModalEl && !spellbookModalEl.classList.contains('hidden') &&
+        !tavernMenuEl.classList.contains('hidden')
+      );
+
+      // #260: Grimoire Add / Transcribe opens #grimoire-sourcing-modal with Bundle & Transcribe tabs
+      document.getElementById('btn-spellbook-add-spell').click();
+      const sourcingOpenedFromGrimoire = Boolean(
+        sourcingModalEl && !sourcingModalEl.classList.contains('hidden') &&
+        !document.getElementById('quest-tab-panel-transcribe').classList.contains('hidden')
+      );
+      document.getElementById('btn-close-grimoire-sourcing').click();
+      document.getElementById('btn-close-spellbook').click();
+
+      // #263: Career pills surfaced outside collapsed #tavern-bard-details & Bar 2 Wait/Rhythm segmented
+      const careerPillsSurfaced = Boolean(
+        document.querySelector('.tavern-career-quick-row #btn-menu-colleges') &&
+        document.querySelector('.tavern-career-quick-row #btn-menu-campaign') &&
+        document.querySelector('.tavern-career-quick-row #btn-menu-arcane-drills') &&
+        document.getElementById('practice-play-mode-segmented')
+      );
+      hideTavernMenu();
+
+      checks.tavernAndStageUxPolish = Boolean(
+        settingsOpenedOverTavern &&
+        settingsTabSwitched &&
+        settingsClosedBackToTavern &&
+        questOverTavern &&
+        grimoireOverTavern &&
+        sourcingOpenedFromGrimoire &&
+        careerPillsSurfaced
+      );
+
       return checks;
     })();
   `);

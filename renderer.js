@@ -325,8 +325,16 @@ const btnQwertyUp = document.getElementById('btn-qwerty-up');
 
 // DOM Elements — Phase 10 (2-Bar Conservatory Layout, Popovers & Unified Practice Selector)
 const btnToggleSettings = document.getElementById('btn-toggle-settings');
-const settingsPopover = document.getElementById('settings-popover');
+const settingsModal = document.getElementById('settings-modal');
 const btnCloseSettings = document.getElementById('btn-close-settings');
+const btnSettingsCloseBottom = document.getElementById('btn-settings-close-bottom');
+const settingsTabButtons = Array.from(document.querySelectorAll('.settings-tab-btn'));
+const settingsTabPanels = Array.from(document.querySelectorAll('.settings-tab-panel'));
+const grimoireSourcingModal = document.getElementById('grimoire-sourcing-modal');
+const btnCloseGrimoireSourcing = document.getElementById('btn-close-grimoire-sourcing');
+const btnSourcingCloseBottom = document.getElementById('btn-sourcing-close-bottom');
+const btnSourcingImportFile = document.getElementById('btn-sourcing-import-file');
+const btnSpellbookAddSpell = document.getElementById('btn-spellbook-add-spell');
 const toggleQwertyLabelsCheckbox = document.getElementById('toggle-qwerty-labels');
 const toggleMidiCleanupCheckbox = document.getElementById('toggle-midi-cleanup');
 const toggleChordBannerCheckbox = document.getElementById('toggle-chord-banner');
@@ -9005,7 +9013,6 @@ function shiftQwertyOctave(semitoneDelta) {
 
 function closeAllConservatoryPopovers({ returnFocus = false } = {}) {
   const pairs = [
-    [settingsPopover, btnToggleSettings],
     [spellDetailsPopover, btnSpellDetails],
     [rehearsalPopover, btnRehearsalPopover],
     [audioSyncPopover, btnAudioSync],
@@ -9042,6 +9049,8 @@ function closeAllConservatoryPopovers({ returnFocus = false } = {}) {
 function isAnyModalOpen() {
   const perfOpen = performanceCheckModal && !performanceCheckModal.classList.contains('hidden');
   const questOpen = questBoardModal && !questBoardModal.classList.contains('hidden');
+  const sourcingOpen = grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden');
+  const settingsOpen = settingsModal && !settingsModal.classList.contains('hidden');
   const annalsOpen = bardAnnalsModal && !bardAnnalsModal.classList.contains('hidden');
   const howToOpen = howToPlayModal && !howToPlayModal.classList.contains('hidden');
   const spellbookOpen = grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden');
@@ -9053,7 +9062,7 @@ function isAnyModalOpen() {
   const lyricPasteOpen = lyricPasteModal && !lyricPasteModal.classList.contains('hidden');
   const booOffOpen = booOffModal && !booOffModal.classList.contains('hidden');
   const importSaveOpen = typeof importSaveConfirmModal !== 'undefined' && importSaveConfirmModal && !importSaveConfirmModal.classList.contains('hidden');
-  return Boolean(perfOpen || questOpen || annalsOpen || howToOpen || spellbookOpen || deleteConfirmOpen || collegesOpen || campaignOpen || omrOpen || setlistOpen || lyricPasteOpen || booOffOpen || importSaveOpen);
+  return Boolean(perfOpen || questOpen || sourcingOpen || settingsOpen || annalsOpen || howToOpen || spellbookOpen || deleteConfirmOpen || collegesOpen || campaignOpen || omrOpen || setlistOpen || lyricPasteOpen || booOffOpen || importSaveOpen);
 }
 
 window.addEventListener('keydown', (e) => {
@@ -9117,6 +9126,16 @@ window.addEventListener('keydown', (e) => {
     if (campaignModal && !campaignModal.classList.contains('hidden')) {
       e.preventDefault();
       closeCampaignModal();
+      return;
+    }
+    if (grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden')) {
+      e.preventDefault();
+      closeGrimoireSourcingModal();
+      return;
+    }
+    if (settingsModal && !settingsModal.classList.contains('hidden')) {
+      e.preventDefault();
+      closeSettingsModal();
       return;
     }
     if (questBoardModal && !questBoardModal.classList.contains('hidden')) {
@@ -10184,24 +10203,98 @@ if (btnSyncReset) {
   });
 }
 
-if (btnToggleSettings && settingsPopover) {
-  btnToggleSettings.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const willOpen = settingsPopover.classList.contains('hidden');
-    closeAllConservatoryPopovers();
-    if (willOpen) {
-      syncMidiCleanupCheckboxUI();
-      updateAudioSyncUI();
-      settingsPopover.classList.remove('hidden');
-      btnToggleSettings.classList.add('active');
-      btnToggleSettings.setAttribute('aria-expanded', 'true');
+let previousSettingsOrigin = 'highway';
+let previousSettingsFocusElement = null;
+
+function setSettingsTab(tab = 'audio') {
+  const activeTab = ['audio', 'midi', 'highway', 'data'].includes(tab) ? tab : 'audio';
+  for (const btn of settingsTabButtons) {
+    const isMatch = btn.dataset.settingsTab === activeTab;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+  }
+  for (const panel of settingsTabPanels) {
+    const isMatch = panel.id === `settings-tab-panel-${activeTab}`;
+    panel.classList.toggle('hidden', !isMatch);
+  }
+}
+
+function openSettingsModal({ origin = 'highway', tab = null } = {}) {
+  closeAllConservatoryPopovers();
+  closeStreakPopover();
+  previousSettingsOrigin = origin || 'highway';
+  previousSettingsFocusElement = document.activeElement;
+  syncMidiCleanupCheckboxUI();
+  updateAudioSyncUI();
+  if (tab) {
+    setSettingsTab(tab);
+  }
+  if (settingsModal) {
+    settingsModal.classList.remove('hidden');
+  }
+  if (btnToggleSettings) {
+    btnToggleSettings.classList.add('active');
+    btnToggleSettings.setAttribute('aria-expanded', 'true');
+  }
+  if (btnCloseSettings) {
+    btnCloseSettings.focus();
+  }
+}
+
+function closeSettingsModal() {
+  if (settingsModal) {
+    settingsModal.classList.add('hidden');
+  }
+  if (btnToggleSettings) {
+    btnToggleSettings.classList.remove('active');
+    btnToggleSettings.setAttribute('aria-expanded', 'false');
+  }
+  if (previousSettingsOrigin === 'tavern') {
+    showTavernMenu();
+    if (btnMenuSettings && typeof btnMenuSettings.focus === 'function') {
+      btnMenuSettings.focus();
+    }
+  } else if (previousSettingsFocusElement && typeof previousSettingsFocusElement.focus === 'function' && document.body.contains(previousSettingsFocusElement)) {
+    previousSettingsFocusElement.focus();
+  } else if (btnToggleSettings) {
+    btnToggleSettings.focus();
+  }
+  previousSettingsFocusElement = null;
+}
+
+for (const tabBtn of settingsTabButtons) {
+  tabBtn.addEventListener('click', () => {
+    setSettingsTab(tabBtn.dataset.settingsTab);
+  });
+}
+
+if (btnToggleSettings) {
+  btnToggleSettings.addEventListener('click', () => {
+    if (settingsModal && !settingsModal.classList.contains('hidden')) {
+      closeSettingsModal();
+    } else {
+      openSettingsModal({ origin: isTavernMenuVisible ? 'tavern' : 'highway' });
     }
   });
 }
 
 if (btnCloseSettings) {
   btnCloseSettings.addEventListener('click', () => {
-    closeAllConservatoryPopovers({ returnFocus: true });
+    closeSettingsModal();
+  });
+}
+
+if (btnSettingsCloseBottom) {
+  btnSettingsCloseBottom.addEventListener('click', () => {
+    closeSettingsModal();
+  });
+}
+
+if (settingsModal) {
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) {
+      closeSettingsModal();
+    }
   });
 }
 
@@ -10244,14 +10337,6 @@ document.addEventListener('click', (e) => {
     !careerPopover.classList.contains('hidden') &&
     !careerPopover.contains(target) &&
     !(btnCareerPopover && btnCareerPopover.contains(target))
-  ) {
-    closeAllConservatoryPopovers();
-  }
-  if (
-    settingsPopover &&
-    !settingsPopover.classList.contains('hidden') &&
-    !settingsPopover.contains(target) &&
-    !(btnToggleSettings && btnToggleSettings.contains(target))
   ) {
     closeAllConservatoryPopovers();
   }
@@ -10621,14 +10706,15 @@ if (btnSpellbookDropTest) {
   });
 }
 
+if (btnSpellbookAddSpell) {
+  btnSpellbookAddSpell.addEventListener('click', () => {
+    openGrimoireSourcingModal({ origin: 'grimoire', tab: 'transcribe' });
+  });
+}
+
 if (btnSpellbookQuestPointer) {
   btnSpellbookQuestPointer.addEventListener('click', () => {
-    const questOrigin = previousSpellbookOrigin === 'tavern' ? 'tavern' : 'highway';
-    closeGrimoireSpellbook();
-    if (questOrigin === 'tavern') {
-      hideTavernMenu();
-    }
-    openQuestBoardModal({ origin: questOrigin, tab: 'bundle' });
+    openGrimoireSourcingModal({ origin: 'grimoire', tab: 'transcribe' });
   });
 }
 
@@ -10674,7 +10760,7 @@ if (btnSpellbookBundle) {
     e.stopPropagation();
     const entry = (selectedSpellbookEntryId && grimoireSpells.get(selectedSpellbookEntryId)) || null;
     if (!entry || entry.filePath === 'BUILTIN_DEMO') return;
-    openQuestBoardModal({ origin: 'grimoire', tab: 'bundle', targetEntryId: entry.id });
+    openGrimoireSourcingModal({ origin: 'grimoire', tab: 'bundle', targetEntryId: entry.id });
   });
 }
 
@@ -11582,8 +11668,8 @@ if (btnQuestBundleLoadNow) {
       const buf = fs.readFileSync(targetPath);
       const arrayBuf = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
       loadSongFromBuffer(arrayBuf, path.basename(targetPath), targetPath, { quietSuccess: true });
-      previousQuestBoardOrigin = 'highway';
-      closeQuestBoardModal();
+      previousSourcingOrigin = 'highway';
+      closeGrimoireSourcingModal();
       if (grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
         previousSpellbookOrigin = 'highway';
         closeGrimoireSpellbook();
@@ -11597,7 +11683,50 @@ if (btnQuestBundleLoadNow) {
   });
 }
 
-function openQuestBoardModal({ origin = 'highway', tab = 'bundle', targetEntryId = '__new__' } = {}) {
+let previousSourcingOrigin = 'grimoire';
+let previousSourcingFocusElement = null;
+
+function openGrimoireSourcingModal({ origin = 'grimoire', tab = 'bundle', targetEntryId = '__new__' } = {}) {
+  pausePlayback();
+  closeAllConservatoryPopovers();
+  closeStreakPopover();
+  previousSourcingOrigin = origin || 'grimoire';
+  previousSourcingFocusElement = document.activeElement;
+
+  setQuestBoardTab(tab);
+  populateQuestBundleTargetSelect(targetEntryId || '__new__');
+  applyTargetSelectionToBundleForm(targetEntryId || '__new__');
+
+  if (grimoireSourcingModal) {
+    grimoireSourcingModal.classList.remove('hidden');
+  }
+  if (btnCloseGrimoireSourcing) {
+    btnCloseGrimoireSourcing.focus();
+  }
+}
+
+function closeGrimoireSourcingModal() {
+  if (grimoireSourcingModal) {
+    grimoireSourcingModal.classList.add('hidden');
+  }
+  if (previousSourcingOrigin === 'tavern') {
+    showTavernMenu();
+  } else if (previousSourcingOrigin === 'grimoire' && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
+    renderSpellbookSpread();
+    if (previousSourcingFocusElement && typeof previousSourcingFocusElement.focus === 'function' && document.body.contains(previousSourcingFocusElement)) {
+      previousSourcingFocusElement.focus();
+    } else if (btnSpellbookAddSpell) {
+      btnSpellbookAddSpell.focus();
+    }
+  } else if (previousSourcingFocusElement && typeof previousSourcingFocusElement.focus === 'function' && document.body.contains(previousSourcingFocusElement)) {
+    previousSourcingFocusElement.focus();
+  } else if (btnPlayPause) {
+    btnPlayPause.focus();
+  }
+  previousSourcingFocusElement = null;
+}
+
+function openQuestBoardModal({ origin = 'highway' } = {}) {
   pausePlayback();
   closeAllConservatoryPopovers();
   closeStreakPopover();
@@ -11605,10 +11734,7 @@ function openQuestBoardModal({ origin = 'highway', tab = 'bundle', targetEntryId
   previousQuestBoardFocusElement = document.activeElement;
 
   renderDailyBountiesBoard();
-  setQuestBountiesCollapsed(loadBountiesCollapsedPreference(), { persist: false });
-  setQuestBoardTab(tab);
-  populateQuestBundleTargetSelect(targetEntryId || '__new__');
-  applyTargetSelectionToBundleForm(targetEntryId || '__new__');
+  setQuestBountiesCollapsed(false, { persist: false });
 
   if (questBoardModal) {
     questBoardModal.classList.remove('hidden');
@@ -11624,13 +11750,6 @@ function closeQuestBoardModal() {
   }
   if (previousQuestBoardOrigin === 'tavern') {
     showTavernMenu();
-  } else if (previousQuestBoardOrigin === 'grimoire' && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
-    renderSpellbookSpread();
-    if (previousQuestBoardFocusElement && typeof previousQuestBoardFocusElement.focus === 'function' && document.body.contains(previousQuestBoardFocusElement)) {
-      previousQuestBoardFocusElement.focus();
-    } else if (btnSpellbookBundle) {
-      btnSpellbookBundle.focus();
-    }
   } else if (previousQuestBoardFocusElement && typeof previousQuestBoardFocusElement.focus === 'function' && document.body.contains(previousQuestBoardFocusElement)) {
     previousQuestBoardFocusElement.focus();
   } else if (btnPlayPause) {
@@ -11854,16 +11973,20 @@ if (btnQuestPickLocalAudio && questLocalAudioInput) {
 
 if (btnQuestRunBackground) {
   btnQuestRunBackground.addEventListener('click', () => {
-    previousQuestBoardOrigin = 'highway';
-    closeQuestBoardModal();
+    previousSourcingOrigin = 'highway';
+    closeGrimoireSourcingModal();
+    if (grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
+      previousSpellbookOrigin = 'highway';
+      closeGrimoireSpellbook();
+    }
     hideTavernMenu();
-    showGrimoireToast('\uD83C\uDFC3 Quest Board is processing in the background — keep practicing!');
+    showGrimoireToast('\uD83C\uDFC3 Transcriber is processing in the background — keep practicing!');
   });
 }
 
 if (hudQuestBgPill) {
   hudQuestBgPill.addEventListener('click', () => {
-    openQuestBoardModal({ origin: isTavernMenuVisible ? 'tavern' : 'highway', tab: 'transcribe' });
+    openGrimoireSourcingModal({ origin: isTavernMenuVisible ? 'tavern' : 'highway', tab: 'transcribe' });
   });
 }
 
@@ -12135,7 +12258,7 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
 
 if (btnOpenQuestBoard) {
   btnOpenQuestBoard.addEventListener('click', () => {
-    openQuestBoardModal({ origin: 'highway', tab: 'bundle' });
+    openQuestBoardModal({ origin: 'highway' });
   });
 }
 
@@ -12155,6 +12278,32 @@ if (questBoardModal) {
   questBoardModal.addEventListener('click', (e) => {
     if (e.target === questBoardModal) {
       closeQuestBoardModal();
+    }
+  });
+}
+
+if (btnCloseGrimoireSourcing) {
+  btnCloseGrimoireSourcing.addEventListener('click', () => {
+    closeGrimoireSourcingModal();
+  });
+}
+
+if (btnSourcingCloseBottom) {
+  btnSourcingCloseBottom.addEventListener('click', () => {
+    closeGrimoireSourcingModal();
+  });
+}
+
+if (btnSourcingImportFile && midiFileInput) {
+  btnSourcingImportFile.addEventListener('click', () => {
+    midiFileInput.click();
+  });
+}
+
+if (grimoireSourcingModal) {
+  grimoireSourcingModal.addEventListener('click', (e) => {
+    if (e.target === grimoireSourcingModal) {
+      closeGrimoireSourcingModal();
     }
   });
 }
@@ -12187,8 +12336,8 @@ if (btnQuestLoadResult) {
         const buf = fs.readFileSync(lastQuestTranscribedMidiPath);
         const arrayBuf = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
         loadSongFromBuffer(arrayBuf, path.basename(lastQuestTranscribedMidiPath), lastQuestTranscribedMidiPath, { quietSuccess: true });
-        previousQuestBoardOrigin = 'highway';
-        closeQuestBoardModal();
+        previousSourcingOrigin = 'highway';
+        closeGrimoireSourcingModal();
         if (grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
           previousSpellbookOrigin = 'highway';
           closeGrimoireSpellbook();
@@ -13552,15 +13701,13 @@ if (btnMenuContinue) {
 
 if (btnMenuGrimoire) {
   btnMenuGrimoire.addEventListener('click', () => {
-    hideTavernMenu();
     openGrimoireSpellbook('tavern');
   });
 }
 
 if (btnMenuQuestBoard) {
   btnMenuQuestBoard.addEventListener('click', () => {
-    hideTavernMenu();
-    openQuestBoardModal({ origin: 'tavern', tab: 'bundle' });
+    openQuestBoardModal({ origin: 'tavern' });
   });
 }
 
@@ -13571,20 +13718,8 @@ if (btnMenuHowToPlay) {
 }
 
 if (btnMenuSettings) {
-  btnMenuSettings.addEventListener('click', (e) => {
-    // Prevent the global document outside-click handler from instantly closing the popover (Issue #67)
-    e.stopPropagation();
-    hideTavernMenu();
-    closeAllConservatoryPopovers();
-    if (settingsPopover) {
-      syncMidiCleanupCheckboxUI();
-      updateAudioSyncUI();
-      settingsPopover.classList.remove('hidden');
-      if (btnToggleSettings) {
-        btnToggleSettings.classList.add('active');
-        btnToggleSettings.setAttribute('aria-expanded', 'true');
-      }
-    }
+  btnMenuSettings.addEventListener('click', () => {
+    openSettingsModal({ origin: 'tavern' });
   });
 }
 
