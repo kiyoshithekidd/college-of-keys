@@ -210,26 +210,22 @@ function createHighwayRenderer(deps) {
       const windowEnd = curTime + visibleTimeWindow;
       ctx.save();
 
-      if (Array.isArray(scoreMeasures) && scoreMeasures.length > 0) {
-        const drawGridLine = (timeSec, isMeasureLine) => {
-          if (timeSec < curTime || timeSec > windowEnd) return;
-          const y = strikeLineY - (timeSec - curTime) * fallSpeed;
-          if (y < laneTopY || y > strikeLineY) return;
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
-          ctx.strokeStyle = isMeasureLine
-            ? 'rgba(212, 175, 55, 0.22)'
-            : 'rgba(186, 171, 147, 0.07)';
-          ctx.lineWidth = isMeasureLine ? 1.5 : 1;
-          ctx.stroke();
-        };
+      const measureYs = [];
+      const beatYs = [];
+      const queueGridLine = (timeSec, isMeasureLine) => {
+        if (timeSec < curTime || timeSec > windowEnd) return;
+        const y = strikeLineY - (timeSec - curTime) * fallSpeed;
+        if (y < laneTopY || y > strikeLineY) return;
+        if (isMeasureLine) measureYs.push(y);
+        else beatYs.push(y);
+      };
 
+      if (Array.isArray(scoreMeasures) && scoreMeasures.length > 0) {
         for (const m of scoreMeasures) {
           if (m.endTime < curTime) continue;
           if (m.startTime > windowEnd) break;
 
-          drawGridLine(m.startTime, true);
+          queueGridLine(m.startTime, true);
           const mSpan = Math.max(0.05, m.endTime - m.startTime);
           const numBeats = Math.max(1, Number(m.numerator) || 4);
           if (m.isPickup) {
@@ -237,12 +233,12 @@ function createHighwayRenderer(deps) {
             const bpm = Math.max(30, deps.currentSong.bpm || 120);
             const approxBeat = (60 / bpm) * (4 / denom);
             for (let t = m.endTime - approxBeat; t > m.startTime + 0.02; t -= approxBeat) {
-              drawGridLine(t, false);
+              queueGridLine(t, false);
             }
           } else {
             const beatStep = mSpan / numBeats;
             for (let b = 1; b < numBeats; b++) {
-              drawGridLine(m.startTime + b * beatStep, false);
+              queueGridLine(m.startTime + b * beatStep, false);
             }
           }
         }
@@ -254,20 +250,29 @@ function createHighwayRenderer(deps) {
         const lastBeatIdx = Math.ceil(windowEnd / beatDur);
 
         for (let b = firstBeatIdx; b <= lastBeatIdx; b++) {
-          const beatTime = b * beatDur;
-          const y = strikeLineY - (beatTime - curTime) * fallSpeed;
-          if (y < laneTopY || y > strikeLineY) continue;
+          queueGridLine(b * beatDur, b % beatsPerMeasure === 0);
+        }
+      }
 
-          const isMeasureLine = b % beatsPerMeasure === 0;
-          ctx.beginPath();
+      if (beatYs.length > 0) {
+        ctx.beginPath();
+        for (const y of beatYs) {
           ctx.moveTo(0, y);
           ctx.lineTo(width, y);
-          ctx.strokeStyle = isMeasureLine
-            ? 'rgba(212, 175, 55, 0.22)'
-            : 'rgba(186, 171, 147, 0.07)';
-          ctx.lineWidth = isMeasureLine ? 1.5 : 1;
-          ctx.stroke();
         }
+        ctx.strokeStyle = 'rgba(186, 171, 147, 0.07)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (measureYs.length > 0) {
+        ctx.beginPath();
+        for (const y of measureYs) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -282,7 +287,8 @@ function createHighwayRenderer(deps) {
         ctx.globalAlpha = opacity;
       }
 
-      const startIdx = findFirstNoteIndexAtOrAfter(notes, curTime - 8.0);
+      const maxDur = handTrack === 1 ? (deps.currentSong.track1MaxDuration || 8.0) : (deps.currentSong.track2MaxDuration || 8.0);
+      const startIdx = findFirstNoteIndexAtOrAfter(notes, curTime - Math.max(2.0, maxDur + 0.25));
       for (let i = startIdx; i < notes.length; i++) {
         const note = notes[i];
         const noteEnd = note.time + note.duration;
@@ -506,11 +512,10 @@ function createHighwayRenderer(deps) {
       if (m.x > width) m.x = 0;
 
       const twinkle = m.alpha * (0.65 + 0.35 * Math.sin(m.phase * 1.5));
+      ctx.globalAlpha = twinkle;
+      ctx.fillStyle = m.isGold ? '#ffd700' : '#00e5ff';
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
-      ctx.fillStyle = m.isGold
-        ? `rgba(255, 215, 0, ${twinkle.toFixed(3)})`
-        : `rgba(0, 229, 255, ${twinkle.toFixed(3)})`;
       ctx.fill();
     }
     ctx.restore();
@@ -789,22 +794,26 @@ function createHighwayRenderer(deps) {
     const lineH = deps.stageViewMode === 'score'
       ? (isInspired || isWaiting ? 8 : 5)
       : (isInspired ? 16 : (isWaiting ? 14 : 9));
-    const strikeGrad = ctx.createLinearGradient(0, strikeLineY - lineH + 2, 0, strikeLineY + 4);
-    if (isInspired) {
-      strikeGrad.addColorStop(0, 'rgba(255, 170, 0, 0)');
-      strikeGrad.addColorStop(0.45, 'rgba(255, 170, 0, 0.85)');
-      strikeGrad.addColorStop(0.8, 'rgba(255, 215, 0, 0.95)');
-      strikeGrad.addColorStop(1, '#ffffff');
-    } else if (isWaiting) {
-      strikeGrad.addColorStop(0, 'rgba(255, 215, 0, 0)');
-      strikeGrad.addColorStop(0.5, 'rgba(255, 215, 0, 0.92)');
-      strikeGrad.addColorStop(1, '#fff3b0');
-    } else {
-      strikeGrad.addColorStop(0, 'rgba(255, 215, 0, 0)');
-      strikeGrad.addColorStop(0.55, 'rgba(255, 215, 0, 0.7)');
-      strikeGrad.addColorStop(1, '#d4af37');
+    const strikeKey = `${strikeLineY}|${lineH}|${isInspired ? 'i' : (isWaiting ? 'w' : 'n')}`;
+    if (!deps._strikeGradCache || deps._strikeGradCache.key !== strikeKey) {
+      const g = ctx.createLinearGradient(0, strikeLineY - lineH + 2, 0, strikeLineY + 4);
+      if (isInspired) {
+        g.addColorStop(0, 'rgba(255, 170, 0, 0)');
+        g.addColorStop(0.45, 'rgba(255, 170, 0, 0.85)');
+        g.addColorStop(0.8, 'rgba(255, 215, 0, 0.95)');
+        g.addColorStop(1, '#ffffff');
+      } else if (isWaiting) {
+        g.addColorStop(0, 'rgba(255, 215, 0, 0)');
+        g.addColorStop(0.5, 'rgba(255, 215, 0, 0.92)');
+        g.addColorStop(1, '#fff3b0');
+      } else {
+        g.addColorStop(0, 'rgba(255, 215, 0, 0)');
+        g.addColorStop(0.55, 'rgba(255, 215, 0, 0.7)');
+        g.addColorStop(1, '#d4af37');
+      }
+      deps._strikeGradCache = { key: strikeKey, grad: g };
     }
-    ctx.fillStyle = strikeGrad;
+    ctx.fillStyle = deps._strikeGradCache.grad;
     ctx.fillRect(0, strikeLineY - lineH + 2, width, lineH);
     ctx.restore();
 

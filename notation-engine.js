@@ -498,7 +498,9 @@ function midiToVexKey(midi, vfKeySpec = 'C', vfRef = null) {
     const cached = midiToVexKeyCache.get(cacheKey);
     if (cached) return cached;
     try {
-      const km = new vfRef.KeyManager(safeKey);
+      const kmCache = midiToVexKey._kmCache || (midiToVexKey._kmCache = new Map());
+      let km = kmCache.get(safeKey);
+      if (!km) { km = new vfRef.KeyManager(safeKey); kmCache.set(safeKey, km); }
       km.reset();
       const selected = km.selectNote(candidateName);
       if (selected && typeof selected.note === 'string') {

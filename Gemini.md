@@ -113,7 +113,7 @@ In addition to the libraries in the PRD (`Tone.js`, `@tonejs/midi`, `atosystem/m
     - Lvl 10+: *College Initiate*
     - Lvl 20+: *Wandering Minstrel*
     - Lvl 30+: *Court Virtuoso*
-    - Lvl 40+: *Spell-Singer*
+    - Lvl 40+: *Grand Skald*
     - Lvl 50+: *Grand Maestro*
 
 ---
@@ -268,7 +268,7 @@ When selecting upcoming enhancements from the GitHub backlog, items that exhibit
 ### 2026-11-06 — Session 6: Phase 5 Implementation (LitRPG Gamification UI: Combos, Bardic Inspiration, XP & Titles)
 - **What we did:**
   - Built the **Top-Right LitRPG Bardic Progression & Spell Chain HUD (`#litrpg-hud-card`)** in [index.html](file:///g:/My%20Drive/Projects/College%20of%20Keys/index.html), [styles.css](file:///g:/My%20Drive/Projects/College%20of%20Keys/styles.css), and [renderer.js](file:///g:/My%20Drive/Projects/College%20of%20Keys/renderer.js):
-    - Displays live **Level (`LVL 1+`)**, **Bardic Title** (*Tavern Busker* at Lvl 1, *College Initiate* at Lvl 10, *Wandering Minstrel* at Lvl 20, *Court Virtuoso* at Lvl 30, *Spell-Singer* at Lvl 40, *Grand Maestro* at Lvl 50), **Total Career XP**, animated **Level XP Bar** (`1,000 XP` for Lvl 1 scaling by `1.5x` per level), **Spell Chain** combo counter, and **Effective XP Multiplier**.
+    - Displays live **Level (`LVL 1+`)**, **Bardic Title** (*Tavern Busker* at Lvl 1, *College Initiate* at Lvl 10, *Wandering Minstrel* at Lvl 20, *Court Virtuoso* at Lvl 30, *Grand Skald* at Lvl 40, *Grand Maestro* at Lvl 50), **Total Career XP**, animated **Level XP Bar** (`1,000 XP` for Lvl 1 scaling by `1.5x` per level), **Spell Chain** combo counter, and **Effective XP Multiplier**.
     - Implemented **XP & Fumbled Component Math**: Clean note strikes grant `+10 XP` base (`\times` Spell Level multiplier `\times` Bardic Inspiration multiplier); pausing `> 2.0s` in Wait Mode flags a **Fumbled Component** (`+2 XP` base).
     - Implemented **Bardic Inspiration (`50+` Spell Chain)**: Reaching a `50` note streak activates a `2.0x` temporary XP multiplier, illuminates `#litrpg-hud-card` with an arcane gold/magenta aura, and adds a magenta-gold glow to the canvas Strike Zone line. Includes a `+25 Chain` testing shortcut button on the HUD card.
     - Persists the Bard profile to both `localStorage` and local `bard_profile.json`.

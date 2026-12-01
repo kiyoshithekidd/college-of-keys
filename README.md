@@ -41,6 +41,7 @@
 | **v1.13.3** | **Grimoire, Preview & RPG Integrity: Demo/MusicXML/`.txt`/MIDI-Out 30s Previews (`#204`), Preview Loudness Gain (`#222`), Hall of Legends Coverage Guard (`#205`), College/Campaign/Archmage Tiering (`#206`), Early d20 Fast-Settle (`#208`), Setlist/Campaign Isolation (`#216`), Debounced Watcher & Cache Hydration (`#217`), Drop Menu Dismiss & Unload Cleanup (`#218`), and Lifecycle Polish (`#249`)** | **Completed** |
 | **v1.13.4** | **Python ML & Quest Board Hardening: Forced Alignment LRC Fix (`#198`), Full-Song RoFormer/De-Reverb Routing (`#199`), `.venv` & Python 3.12 Setup (`#200`), Queue Pro Flags & `--lyrics-file` UI (`#212`), Process-Tree Kill & Orphan Cleanup (`#213`), Bundle Queue Handoff (`#214`), LUFS UTF-8/`--audio-only` (`#229`), and Quest Log/Focus/Legend Boost Guard (`#248`)** | **Completed** |
 | **v1.13.5** | **Highway, Notation & Audio/MIDI Fixes: Arcane Drills Lifecycle & Key Colors (`#207`, `#221`), Scrubber Release (`#215`), Stem-Only Audio Sync (`#223`), MIDI-Out Overlap (`#225`), MusicXML Entities/`<transpose>`/Lazy `.mxl` (`#226`), LUFS GainNode Headroom (`#230`), Bass Cluster Dedupe (`#234`), `±45ms` Perfect & Compound Metronome (`#235`, `#236`), and OMR Multi-Part BPM (`#237`)** | **Completed** |
+| **v1.14.0** | **Architecture, Performance, Tests & Docs: `vendor/` Dedupe (`#227`), 60 FPS Highway & Vocal Canvas Optimizations (`#241`, `#242`), Atomic Bundle Persistence & Debounced Vocal Mix (`#243`), d20 Canvas/Disposal Polish (`#251`), Dead Code & CSS/Notation/MusicXML Cleanup (`#240`, `#246`), Python/Main/d20/PitchShift Tests & `--unit-only` Runner (`#228`, `#245`), Hand Picker Icons, and Full Docs Refresh (`#247`)** | **Completed** |
 
 ---
 
@@ -63,10 +64,10 @@
   - **Single-Track Auto-Split:** Automatically splits single-track piano files (such as Spotify `basic-pitch` transcriptions) at Middle C (`C4` / MIDI 60).
 - **Unified 1-Click Practice Mode Selector:**
   - `🙌 Both Hands (RH Gold + LH Blue)`
-  - `🤚 Right Hand + Auto Left Hand`
-  - `🤚 Right Hand Solo (Mute Left)`
-  - `左手 Left Hand + Auto Right Hand`
-  - `左手 Left Hand Solo (Mute Right)`
+  - `👉 Right Hand + Auto Left Hand`
+  - `👉 Right Hand Solo (Mute Left)`
+  - `👈 Left Hand + Auto Right Hand`
+  - `👈 Left Hand Solo (Mute Right)`
   - `🎧 Listen Only (Auto-Play Both)`
 - **Backing Band Toggle:** Switch between **`Solo Piano`** and **`🎸 Backing Band: ON`** to synthesize non-piano MIDI tracks (or stream synced YouTube/audio stems) while you play.
 
@@ -144,9 +145,9 @@
 - **Live Hit-Error Bar & Timing Scatter (`#181`):** Real-time **Early ← | → Late** timing meter in the stage HUD (hidden in Wait Mode) and a post-song timing distribution histogram in the Performance Check modal.
 - **Count-In Metronome & Section Jump Markers (`#183`, `#186`):** Toggleable **1-Bar Count-In** and **Metronome Click** via `Tone.MembraneSynth`, plus clickable **Timeline Section / Measure Jump Markers** extracted from MIDI markers or measure landmarks.
 
-### 14. Architecture & Save Safety Net (`v1.10.0`)
-- **1-Click Bard Save Backup (`#185`):** Export or restore all 4 central JSON save stores (`bard_profile.json`, `song_stats.json`, `grimoire_library.json`, `grimoire_bundles.json`) and all 17 `localStorage` keys in one `.json` archive via **⚙ Audio & Keys → 💾 Export Save / 📂 Import Save**. Imports show a preview summary, create a pre-import safety backup under `save_backups/`, and reload cleanly.
-- **Modularized `renderer.js` (`#184`, `#188`):** Extracted ~3,050 lines out of `renderer.js` into 4 focused domain modules under [`modules/`](./modules): [`modules/spellbook-ui.js`](./modules/spellbook-ui.js), [`modules/highway-renderer.js`](./modules/highway-renderer.js), [`modules/performance-modal.js`](./modules/performance-modal.js), and [`modules/audio-engine.js`](./modules/audio-engine.js).
+### 14. Architecture & Save Safety Net (`v1.10.0`–`v1.14.0`)
+- **1-Click Bard Save Backup (`#185`):** Export or restore all 4 central JSON save stores (`bard_profile.json`, `song_stats.json`, `grimoire_library.json`, `grimoire_bundles.json`) and all 22 `localStorage` keys in one `.json` archive via **⚙ Audio & Keys → 💾 Export Save / 📂 Import Save**. Imports show a preview summary, create a pre-import safety backup under `save_backups/`, and reload cleanly.
+- **Modularized `renderer.js` & Clean Dependencies (`#184`, `#188`, `#227`):** Extracted domain logic into 5 focused modules under [`modules/`](./modules) ([`modules/spellbook-ui.js`](./modules/spellbook-ui.js), [`modules/highway-renderer.js`](./modules/highway-renderer.js), [`modules/performance-modal.js`](./modules/performance-modal.js), [`modules/audio-engine.js`](./modules/audio-engine.js), and [`modules/arcane-drills-ui.js`](./modules/arcane-drills-ui.js)), and loaded `tone` and `@tonejs/midi` directly from `node_modules/` with no duplicate `vendor/` copies.
 
 ### 15. Piano Hardware & Warmup Dojo (`v1.11.0`)
 - **Web MIDI Output Pass-Through (`#180`, `#190`):** Route auto-played accompaniment tracks, 30-second Grimoire MIDI previews, Arcane Drills demos, and on-screen Mouse/QWERTY notes directly to a connected hardware digital piano via **⚙ Audio & Keys → MIDI Output**, with optional **Mute Local Piano Synth**, channel selection (`1–16`), **🔇 Panic (`CC 123`)**, and automatic `All Notes Off` flushing on pause, seek, loop wrap, song switch, `blur`, and `beforeunload`.
@@ -190,7 +191,7 @@ npm start
 ```
 
 ### Optional Python ML Pipelines (`python_ml/`)
-- **Core Quest Board & OMR (`basic-pitch` + `yt-dlp` + `homr`):**
+- **Core Quest Board & OMR (`basic-pitch` + `yt-dlp` + `homr` — creates `python_ml/.venv`, prefers Python 3.10–3.12):**
   ```powershell
   .\python_ml\setup_ml_env.bat
   ```
@@ -202,30 +203,36 @@ npm start
   ```powershell
   pip install -r python_ml/requirements-full-song.txt
   ```
+- **Optional Audio & Lyrics Pipeline Pro (`Mel-Band RoFormer`, `De-Reverb`, `stable-ts`, `faster-whisper`):**
+  ```powershell
+  pip install -r python_ml/requirements-pro.txt
+  ```
 
 ### Running the Regression Test Suite
-Verify all core modules, Electron `v45.3.4` DOM checks, Karaoke/Plug-In Rig routing, Notation, MusicXML, Song Bundles, and OMR helpers:
+Verify all core Node modules, Python ML helpers (`unittest`), and isolated headless Electron `v45.3.4` DOM checks:
 ```bash
 npm test
+# Fast Node + Python unit suite only (no Electron launch):
+node tests/run-tests.js --unit-only
 ```
 
 ---
 
 ## Repository Structure & Documentation
 
-- [`main.js`](./main.js) — Electron main process, automatic Web MIDI/media permission handlers, and folder IPC.
+- [`main.js`](./main.js) — Electron main process, automatic Web MIDI/media permission handlers, navigation guards, and folder IPC.
 - [`index.html`](./index.html) & [`styles.css`](./styles.css) — 2-Bar Conservatory HUD, Karaoke Stage, and responsive 60 FPS canvas stage.
-- [`renderer.js`](./renderer.js) & [`modules/`](./modules) — Core orchestrator plus extracted domain modules ([`audio-engine.js`](./modules/audio-engine.js), [`spellbook-ui.js`](./modules/spellbook-ui.js), [`highway-renderer.js`](./modules/highway-renderer.js), [`performance-modal.js`](./modules/performance-modal.js), [`arcane-drills-ui.js`](./modules/arcane-drills-ui.js)).
+- [`renderer.js`](./renderer.js) & [`modules/`](./modules) — Core orchestrator plus 5 extracted domain modules ([`audio-engine.js`](./modules/audio-engine.js), [`spellbook-ui.js`](./modules/spellbook-ui.js), [`highway-renderer.js`](./modules/highway-renderer.js), [`performance-modal.js`](./modules/performance-modal.js), [`arcane-drills-ui.js`](./modules/arcane-drills-ui.js)).
 - [`midi-output.js`](./midi-output.js) & [`arcane-drills.js`](./arcane-drills.js) — Web MIDI Output pass-through controller (`CC 64` / `CC 123` / `CC 120` safety) and Arcane Drills scales/chords/progressions theory & scoring engine.
-- [`save-backup.js`](./save-backup.js) — Schema-versioned 1-Click Bard Save Export & Import with pre-import safety backups.
+- [`save-backup.js`](./save-backup.js) — Schema-versioned 1-Click Bard Save Export & Import (4 JSON stores + 22 `localStorage` keys) with pre-import safety backups.
 - [`notation-engine.js`](./notation-engine.js) — VexFlow 5 + Bravura Grand-Staff sheet music engine, LRU tile cache, and smooth tracking playhead.
 - [`instrument-input.js`](./instrument-input.js), [`spell-singing.js`](./spell-singing.js), [`txt-vocal-chart.js`](./txt-vocal-chart.js), [`karaoke-pitch-shift.js`](./karaoke-pitch-shift.js), [`lyrics-sync-editor.js`](./lyrics-sync-editor.js), [`loudness-normalizer.js`](./loudness-normalizer.js), [`lyrics-fetcher.js`](./lyrics-fetcher.js) & [`vocal-harmony-dsp.js`](./vocal-harmony-dsp.js) — External instrument input routing, vocal contour simplifier & Bezier glide highway, `.txt` vocal chart importer, `±6 st` Karaoke key shifter, Tap-to-Sync `.lrc` editor, `-14 LUFS` loudness normalizer, LRCLIB synced lyrics fetcher, and Stereo Mid/Side + AI Lead/Harmony vocal mixer DSP.
 - [`d20-roller.js`](./d20-roller.js) — Three.js + `cannon-es` 3D physics d20 Performance Check dice tray.
-- [`musicxml-converter.js`](./musicxml-converter.js), [`midi-hygiene.js`](./midi-hygiene.js), [`song-bundle.js`](./song-bundle.js) & [`omr-confidence.js`](./omr-confidence.js) — Pure-JS MusicXML-to-MIDI converter, Smart MIDI Hygiene & Multi-Instrument Highways, Grimoire Song Bundle sync (including per-song `vocalMix` and `lyricsOffsetSec`), and OMR confidence review.
+- [`musicxml-converter.js`](./musicxml-converter.js), [`midi-hygiene.js`](./midi-hygiene.js), [`song-bundle.js`](./song-bundle.js) & [`omr-confidence.js`](./omr-confidence.js) — Pure-JS MusicXML-to-MIDI converter, Smart MIDI Hygiene & Multi-Instrument Highways, atomic Grimoire Song Bundle sync (including per-song `vocalMix`, `loudnessGainDb`, and `lyricsOffsetSec`), and OMR confidence review.
 - [`tavern-setlists.js`](./tavern-setlists.js), [`bard-achievements.js`](./bard-achievements.js), [`guild-tutorial.js`](./guild-tutorial.js), [`bard-colleges.js`](./bard-colleges.js), [`bard-campaign.js`](./bard-campaign.js), [`hall-of-legends.js`](./hall-of-legends.js), [`grimoire-preview.js`](./grimoire-preview.js) & [`highway-practice-tools.js`](./highway-practice-tools.js) — Tavern Crowd Meter & fail state, Setlists, Achievements, Interactive Tutorial, Bard Colleges, 4-Act Story Campaign, Grimoire Hall of Legends, 30s Audio Preview, and Highway Scroll Speed / Scale Degrees / CC 64 Sustain / Hit-Error / Metronome helpers.
-- [`python_ml/transcribe_quest.py`](./python_ml/transcribe_quest.py) & [`python_ml/omr_import.py`](./python_ml/omr_import.py) — Python ML pipelines for YouTube/audio transcription (`basic-pitch` default + optional **Transkun V2** solo-piano engine + optional **Demucs 4-stem + CREPE** vocal melody & harmony arrangement + stereo Demucs 6-stem separation + optional UVR Lead/Backing vocal split + 3-tier synced `.lrc` lyrics cascade) and PDF/image sheet-music OMR (`homr` + `pypdfium2`).
-- [`docs/transkun-spike-findings.md`](./docs/transkun-spike-findings.md) — Issue #144 transcription engine benchmark and architectural decision record (`basic-pitch` vs Transkun V2 vs ByteDance).
-- [`tests/run-tests.js`](./tests/run-tests.js), [`tests/karaoke-and-lyrics.test.js`](./tests/karaoke-and-lyrics.test.js), [`tests/legends-and-preview.test.js`](./tests/legends-and-preview.test.js), [`tests/crowd-fail-state.test.js`](./tests/crowd-fail-state.test.js), [`tests/highway-practice-tools.test.js`](./tests/highway-practice-tools.test.js) & [`tests/regression.test.js`](./tests/regression.test.js) — Automated Node unit + headless Electron DOM regression suite (`npm test`).
+- [`python_ml/transcribe_quest.py`](./python_ml/transcribe_quest.py) & [`python_ml/omr_import.py`](./python_ml/omr_import.py) — Python ML pipelines for YouTube/audio transcription (`basic-pitch` default + optional **Transkun V2** solo-piano engine + optional **Demucs 4-stem + CREPE** vocal melody & harmony arrangement + stereo Demucs 6-stem separation + optional **Mel-Band RoFormer** / **De-Reverb** / **UVR Lead/Backing** vocal split + 3-tier synced `.lrc` lyrics cascade + `stable-ts` forced alignment) and PDF/image sheet-music OMR (`homr` + `pypdfium2`).
+- [`docs/transkun-spike-findings.md`](./docs/transkun-spike-findings.md) & [`docs/codebase-sweep-findings.md`](./docs/codebase-sweep-findings.md) — Issue `#144` transcription engine benchmark and the full 56-finding `v1.13.1`–`v1.14.0` codebase sweep audit log.
+- [`tests/`](./tests) — Automated Node unit, Python `unittest`, and isolated headless Electron DOM regression suite (`npm test`): [`run-tests.js`](./tests/run-tests.js), [`regression.test.js`](./tests/regression.test.js), [`karaoke-and-lyrics.test.js`](./tests/karaoke-and-lyrics.test.js), [`karaoke-stage-ecosystem.test.js`](./tests/karaoke-stage-ecosystem.test.js), [`legends-and-preview.test.js`](./tests/legends-and-preview.test.js), [`crowd-fail-state.test.js`](./tests/crowd-fail-state.test.js), [`highway-practice-tools.test.js`](./tests/highway-practice-tools.test.js), [`save-backup.test.js`](./tests/save-backup.test.js), [`midi-output.test.js`](./tests/midi-output.test.js), [`arcane-drills.test.js`](./tests/arcane-drills.test.js), [`pipeline-pro.test.js`](./tests/pipeline-pro.test.js), [`d20-and-main.test.js`](./tests/d20-and-main.test.js), and [`python_ml.test.py`](./tests/python_ml.test.py).
 - [`PERSONAS.md`](./PERSONAS.md) — Core user personas (The Returning Adult, The Gamer Bard, The Rock Band Player, Casual Song Player, Young Learner, Conservatory Purist) guiding all feature decisions.
 - [`Gemini.md`](./Gemini.md) — Detailed architectural plan, engineering decisions & rationale log, open-source benchmark notes, and build log.
 - [`CHANGELOG.md`](./CHANGELOG.md) — Versioned phase-by-phase changelog.

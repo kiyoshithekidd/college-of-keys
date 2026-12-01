@@ -611,7 +611,7 @@
             </div>
             <div class="popover-divider"></div>
             <div class="popover-row">
-              <span class="popover-Subtle">LitRPG Inspiration Test</span>
+              <span class="popover-subtle">LitRPG Inspiration Test</span>
               <button id="btn-boost-chain" class="btn-mini-sim" title="Testing Shortcut: Add +25 Spell Chain to test Bardic Inspiration (50+ Streak) & XP Multiplier">
                 +25 Spell Chain Boost
               </button>
@@ -866,10 +866,10 @@
           <label for="practice-mode-select">Practice</label>
           <select id="practice-mode-select" class="tavern-select practice-select">
             <option value="both" selected>&#128588; Both Hands (RH Gold + LH Blue)</option>
-            <option value="rh-auto">&#9995; Right Hand + Auto Left Hand</option>
-            <option value="rh-solo">&#9995; Right Hand Solo (Mute Left)</option>
-            <option value="lh-auto">&#129306; Left Hand + Auto Right Hand</option>
-            <option value="lh-solo">&#129306; Left Hand Solo (Mute Right)</option>
+            <option value="rh-auto">&#128073; Right Hand + Auto Left Hand</option>
+            <option value="rh-solo">&#128073; Right Hand Solo (Mute Left)</option>
+            <option value="lh-auto">&#128072; Left Hand + Auto Right Hand</option>
+            <option value="lh-solo">&#128072; Left Hand Solo (Mute Right)</option>
             <option value="preview">&#127911; Listen Only (Auto-Play Both)</option>
           </select>
         </div>
@@ -1949,7 +1949,7 @@
 
         <div class="modal-actions">
           <button id="btn-start-guided-tutorial" class="tavern-btn tavern-btn-primary">&#127891; Start Guided Tutorial</button>
-          <button id="btn-how-to-play-ready" class="tavern-btn tavern-btn-secondary">&#9876; Take the Stage</button>
+          <button id="btn-how-to-play-ready" class="tavern-btn tavern-btn">&#9876; Take the Stage</button>
         </div>
       </div>
     </div>
@@ -2364,9 +2364,9 @@
     </div>
   </div>
 
-  <!-- Load Tone.js and @tonejs/midi local vendor builds -->
-  <script src="./vendor/Tone.js"></script>
-  <script src="./vendor/Midi.js"></script>
+  <!-- Load Tone.js and @tonejs/midi directly from node_modules (#227 — no duplicate vendor/ copy) -->
+  <script src="./node_modules/tone/build/Tone.js"></script>
+  <script src="./node_modules/@tonejs/midi/build/Midi.js"></script>
   <script src="./renderer.js"></script>
 </body>
 </html>

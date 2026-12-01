@@ -179,7 +179,9 @@ function saveBundlesStore(storePath, store) {
       updatedAt: new Date().toISOString(),
       bundles: store?.bundles && typeof store.bundles === 'object' ? store.bundles : {}
     };
-    fs.writeFileSync(storePath, JSON.stringify(payload, null, 2), 'utf8');
+    const tmpPath = `${storePath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmpPath, storePath);
     return true;
   } catch {
     return false;

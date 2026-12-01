@@ -10,6 +10,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.0] - 2026-12-01
+
+### Changed
+- **Eliminated duplicate `vendor/` bundles (`#227`):** Deleted `vendor/Tone.js` and `vendor/Midi.js` and pointed `index.html` directly at `./node_modules/tone/build/Tone.js` and `./node_modules/@tonejs/midi/build/Midi.js`.
+- **Practice Mode hand picker icons:** Replaced the `🤚`/`左手` glyphs in `#practice-mode-select` (`index.html`) with `👉` (Right Hand) and `👈` (Left Hand) so options render cleanly across Windows `<select>` dropdowns.
+- **Documentation & tracking refresh (`#247`):** Updated `README.md` (added `v1.14.0` status, updated `22` `localStorage` keys & `5` `modules/`, added `requirements-pro.txt` + `python_ml/.venv` + `--unit-only` instructions, listed all 13 test files, and updated hand picker icons), refreshed `python_ml/README.md` (`omr_import.py`, Pro CLI flags, accurate `--self-test`), updated `context.md`, fixed Level 40 Piano title (*Grand Skald*) in `Gemini.md`, updated `progress.md`, and committed `docs/codebase-sweep-findings.md` with an all-closed audit summary.
+
+### Performance
+- **Spell Highway 60 FPS canvas optimization (`#241`):** Batched measure and beat grid lines into 2 compound paths in `modules/highway-renderer.js`, replaced the fixed `8.0s` lookbehind with precomputed `track1MaxDuration` / `track2MaxDuration`, replaced per-frame mote RGBA template strings with `ctx.globalAlpha`, cached `strikeGrad` by key, and returned a frozen `IDLE_DRILL_HIGHLIGHTS` object from `getDrillKeyHighlights()` in `modules/arcane-drills-ui.js`.
+- **Vocal Pitch Highway 60 FPS optimization (`#242`):** Replaced per-note Golden `ctx.shadowBlur = 10` in `spell-singing.js` with a lightweight two-pass gold halo stroke, cached background and playhead gradients by canvas height, and binary-searched `firstVisIdx` for visible vocal notes.
+- **Atomic Song Bundle persistence & debounced Vocal Mix (`#243`):** Switched `saveBundlesStore()` in `song-bundle.js` to atomic `.tmp` + `fs.renameSync` writes, debounced live Vocal Mix slider `persistCurrentSongCalibration()` calls by `200ms` in `renderer.js`, and flushed pending writes in `beforeunload`.
+
+### Fixed
+- **3D d20 canvas sizing, dead code & light disposal (`#251`):** Clamped `renderer.domElement.style.maxWidth = '100%'` and `height = 'auto'`, removed the unreachable `if (reducedMotion) { fastSettle(); }` branch, and added `rimLight.dispose()` in `d20-roller.js`.
+- **Dead wrappers & CSS/Notation/MusicXML polish (`#240`, `#246`):** Removed dead `updatePerformanceModalCampaignUI` and `openSongBundleModal` wrappers from `renderer.js`; fixed `popover-Subtle` -> `popover-subtle` and `tavern-btn-secondary` -> `tavern-btn` in `index.html`; fixed `.inspiration-banner.charged` -> `.inspiration-banner.ready, .inspiration-banner.active` in `styles.css`; toggled `.is-auditioning` / `.is-armed` in `modules/audio-engine.js`; cached `KeyManager` by `safeKey` in `notation-engine.js`; and emitted an explicit C-major key signature event on `<key>`-less MusicXML scores in `musicxml-converter.js`.
+
+### Tests
+- **Python ML, Main Process, d20 & PitchShift coverage (`#228`, `#245`):** Added `tests/python_ml.test.py` (testing `_format_lrc_ts`, `sanitize_filename`, `_align_known_lyrics_to_vocals`, `measure_audio_loudness_lufs`, and `omr_import.emit_status`), added `tests/d20-and-main.test.js` (testing `d20-roller.js` reduced-motion fallback and `main.js` IPC handlers), strengthened `PitchShiftBus` testing in `tests/karaoke-stage-ecosystem.test.js`, and updated `tests/run-tests.js` to defer `require('electron')`, support `--unit-only`, and execute both new suites automatically.
+
+---
+
 ## [1.13.5] - 2026-12-01
 
 ### Fixed

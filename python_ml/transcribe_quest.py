@@ -2050,7 +2050,7 @@ def measure_audio_loudness_lufs(audio_path: Path) -> float:
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         stderr_txt = proc.stderr or ""
-        json_match = re.search(r'\{[\s\S]*?"input_i"[\s\S]*?\}', stderr_txt)
+        json_match = re.search(r'\{[^{}]*?"input_i"[^{}]*?\}', stderr_txt)
         if not json_match:
             return 0.0
         stats = json.loads(json_match.group(0))

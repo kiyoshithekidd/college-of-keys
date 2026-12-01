@@ -1910,7 +1910,7 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .d20-grade-banner.nat-1,
   .arcane-crest,
-  .inspiration-banner.charged,
+  .inspiration-banner.ready, .inspiration-banner.active,
   .tavern-hearth-glow,
   .tavern-crest-logo-img,
   .splash-crest-logo-img,
