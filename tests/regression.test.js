@@ -1633,6 +1633,78 @@ app.whenReady().then(async () => {
         strikeIgnoredInKaraoke
       );
 
+      // Milestone 16 (#288, #289, #290, #292, #294, #296) DOM & UX checks
+      // #288: Closing Settings stops active Latency Calibration Wizard
+      openSettingsModal({ origin: 'highway' });
+      latencyWizardState.active = true;
+      closeSettingsModal();
+      const settingsStopsWizard = latencyWizardState.active === false;
+
+      // #289: Stacked #import-save-confirm-modal over #settings-modal closes confirm modal first on Escape
+      openSettingsModal({ origin: 'highway' });
+      if (typeof importSaveConfirmModal !== 'undefined' && importSaveConfirmModal) {
+        importSaveConfirmModal.classList.remove('hidden');
+      }
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      const stackedEscapeClosedConfirmFirst = Boolean(
+        (!importSaveConfirmModal || importSaveConfirmModal.classList.contains('hidden')) &&
+        settingsModal && !settingsModal.classList.contains('hidden')
+      );
+      closeSettingsModal();
+
+      // #290: Enter on #btn-menu-colleges inside #tavern-bard-card does NOT open Bardic Annals, and toggle text says XP & Streak
+      showTavernMenu();
+      const collegesBtnEl = document.getElementById('btn-menu-colleges');
+      if (collegesBtnEl) {
+        collegesBtnEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      }
+      const enterOnPillNoAnnals = bardAnnalsModal.classList.contains('hidden');
+      const toggleBtnEl = document.getElementById('btn-toggle-bard-details');
+      let toggleTextClean = true;
+      if (toggleBtnEl) {
+        toggleBtnEl.click();
+        toggleTextClean = toggleBtnEl.textContent.includes('XP & Streak');
+        toggleBtnEl.click();
+      }
+      hideTavernMenu();
+
+      // #292: Errored Craft job hides #hud-quest-bg-pill
+      setQuestStageUI('error', 'Exited (1)', 0, 'Test error');
+      updateQuestQueueUI();
+      const errorHidesBgPill = document.getElementById('hud-quest-bg-pill').classList.contains('hidden');
+      setQuestStageUI('idle', 'Idle • Ready', 0, 'Ready');
+
+      // #294: Switching Highway off Vocals exits Karaoke back to highway
+      let highwayOffVocalsExitsKaraoke = true;
+      const hwyEl = document.getElementById('highway-instrument-select');
+      if (hwyEl && Array.from(hwyEl.options).some((o) => o.value === 'instrument-vocals')) {
+        hwyEl.value = 'instrument-vocals';
+        hwyEl.dispatchEvent(new Event('change'));
+        const entered = stageViewMode === 'karaoke';
+        hwyEl.value = 'instrument-piano';
+        hwyEl.dispatchEvent(new Event('change'));
+        highwayOffVocalsExitsKaraoke = entered && stageViewMode === 'highway';
+      }
+
+      // #296: applyPracticeMode('preview') syncs Wait & Rhythm aria-pressed
+      applyPracticeMode('preview');
+      const previewSyncsTiming = Boolean(
+        document.getElementById('btn-wait-mode').getAttribute('aria-pressed') === 'false' &&
+        document.getElementById('btn-rhythm-mode').getAttribute('aria-pressed') === 'false'
+      );
+      applyPracticeMode('both');
+      setWaitModeEnabled(true);
+
+      checks.milestone16TavernModalsUx = Boolean(
+        settingsStopsWizard &&
+        stackedEscapeClosedConfirmFirst &&
+        enterOnPillNoAnnals &&
+        toggleTextClean &&
+        errorHidesBgPill &&
+        highwayOffVocalsExitsKaraoke &&
+        previewSyncsTiming
+      );
+
       return checks;
     })();
   `);

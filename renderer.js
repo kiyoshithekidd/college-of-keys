@@ -6387,6 +6387,9 @@ const spellbookUI = createSpellbookUI({
   showGrimoireToast,
   loadGrimoireEntry: (entry) => loadGrimoireEntry(entry),
   resetPlaybackToStart, updateTavernMenuStats,
+  PREVIEW_DURATION_SEC,
+  getMidiCleanupGlobalEnabled: () => midiCleanupGlobalEnabled,
+  clampAudioOffsetSec,
   get currentSong() { return currentSong; },
   set currentSong(v) { currentSong = v; },
   get currentSpellbookTierIndex() { return currentSpellbookTierIndex; },
@@ -6413,6 +6416,7 @@ const spellbookUI = createSpellbookUI({
   spellbookDetailDuration, spellbookDetailNps, spellbookDetailNotes,
   spellbookDetailPlays, spellbookDetailBestAcc, spellbookDetailLastAcc,
   spellbookDetailTotalXp, spellbookDetailLastPlayed, spellbookDetailAudioBadge,
+  spellbookBundleStrip,
   spellbookBundleNotesChip, spellbookBundleSheetChip, spellbookBundleAudioChip,
   spellbookBundleSpotifyLink, btnSpellbookBundle,
   btnSpellbookLoadSong, btnSpellbookPreviewSong, btnSpellbookFavoriteSong, btnSpellbookDeleteSong,
@@ -9165,85 +9169,39 @@ window.addEventListener('keydown', (e) => {
       arcaneDrillsUI.closeDrills();
       return;
     }
-    if (lyricPasteModal && !lyricPasteModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeLyricPasteModal();
-      return;
-    }
-    if (deleteSpellConfirmModal && !deleteSpellConfirmModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeDeleteSpellConfirmModal();
-      return;
-    }
-    if (setlistModal && !setlistModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeSetlistModal();
-      return;
-    }
-    if (omrReviewModal && !omrReviewModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeOmrReviewModal();
-      return;
-    }
-    if (bardCollegesModal && !bardCollegesModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeCollegesModal();
-      return;
-    }
-    if (campaignModal && !campaignModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeCampaignModal();
-      return;
-    }
-    if (grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeGrimoireSourcingModal();
-      return;
-    }
-    if (settingsModal && !settingsModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeSettingsModal();
-      return;
-    }
-    if (questBoardModal && !questBoardModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeQuestBoardModal();
-      return;
-    }
     if (spellbookPreviewMenu && !spellbookPreviewMenu.classList.contains('hidden')) {
       e.preventDefault();
       closeSpellbookPreviewMenu();
       return;
     }
-    if (grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeGrimoireSpellbook();
-      return;
-    }
-    if (bardAnnalsModal && !bardAnnalsModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeBardAnnalsModal();
-      return;
-    }
-    if (howToPlayModal && !howToPlayModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeHowToPlayModal();
-      return;
-    }
-    if (typeof importSaveConfirmModal !== 'undefined' && importSaveConfirmModal && !importSaveConfirmModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeImportSaveConfirmModal();
-      return;
-    }
-    if (booOffModal && !booOffModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closeBooOffModal();
-      return;
-    }
-    if (performanceCheckModal && !performanceCheckModal.classList.contains('hidden')) {
-      e.preventDefault();
-      closePerformanceCheckModal();
-      return;
+    const modalClosers = new Map([
+      [lyricPasteModal, closeLyricPasteModal],
+      [deleteSpellConfirmModal, closeDeleteSpellConfirmModal],
+      [setlistModal, closeSetlistModal],
+      [omrReviewModal, closeOmrReviewModal],
+      [bardCollegesModal, closeCollegesModal],
+      [campaignModal, closeCampaignModal],
+      [grimoireSourcingModal, closeGrimoireSourcingModal],
+      [settingsModal, closeSettingsModal],
+      [questBoardModal, closeQuestBoardModal],
+      [grimoireSpellbookModal, closeGrimoireSpellbook],
+      [bardAnnalsModal, closeBardAnnalsModal],
+      [howToPlayModal, closeHowToPlayModal],
+      [typeof importSaveConfirmModal !== 'undefined' ? importSaveConfirmModal : null, closeImportSaveConfirmModal],
+      [booOffModal, closeBooOffModal],
+      [performanceCheckModal, closePerformanceCheckModal]
+    ]);
+    const openBackdrops = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
+    if (openBackdrops.length > 0) {
+      openBackdrops.sort((a, b) => (Number(getComputedStyle(a).zIndex) || 0) - (Number(getComputedStyle(b).zIndex) || 0));
+      for (let i = openBackdrops.length - 1; i >= 0; i--) {
+        const closer = modalClosers.get(openBackdrops[i]);
+        if (typeof closer === 'function') {
+          e.preventDefault();
+          closer();
+          return;
+        }
+      }
     }
     if (tavernStreakPopover && !tavernStreakPopover.classList.contains('hidden')) {
       e.preventDefault();
@@ -9266,12 +9224,17 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Keyboard navigation for open Grimoire Spellbook (ArrowLeft/A, ArrowRight/D) (Issue #69, #76)
+  // Keyboard navigation for open Grimoire Spellbook (ArrowLeft/A, ArrowRight/D) (Issue #69, #76, #289)
   const deleteConfirmVisible = deleteSpellConfirmModal && !deleteSpellConfirmModal.classList.contains('hidden');
   const questBoardVisible = questBoardModal && !questBoardModal.classList.contains('hidden');
   const sourcingVisible = grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden');
   const settingsVisible = settingsModal && !settingsModal.classList.contains('hidden');
-  if (!deleteConfirmVisible && !questBoardVisible && !sourcingVisible && !settingsVisible && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
+  const omrVisible = omrReviewModal && !omrReviewModal.classList.contains('hidden');
+  if (
+    !e.ctrlKey && !e.metaKey && !e.altKey &&
+    !deleteConfirmVisible && !questBoardVisible && !sourcingVisible && !settingsVisible && !omrVisible &&
+    grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')
+  ) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
       e.preventDefault();
       flipSpellbookPage(-1);
@@ -9494,6 +9457,17 @@ midiFileInput.addEventListener('change', async (e) => {
       if (currentSong && !alreadyWatched) {
         saveActiveSpellToGrimoire();
       }
+      if (grimoireSourcingModal && !grimoireSourcingModal.classList.contains('hidden')) {
+        previousSourcingOrigin = 'highway';
+        closeGrimoireSourcingModal();
+      }
+      if (grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
+        previousSpellbookOrigin = 'highway';
+        closeGrimoireSpellbook();
+      }
+      if (isTavernMenuVisible) {
+        hideTavernMenu();
+      }
     }
   } catch (err) {
     showGrimoireToast(`Failed to import "${file.name}": ${err.message}`, 'error');
@@ -9562,11 +9536,9 @@ function applyPracticeMode(mode) {
   } else if (mode === 'preview') {
     playbackState.handIsolation = 'both';
     playbackState.accompanimentMode = 'auto-both';
-    if (playbackState.waitMode) {
-      playbackState.waitMode = false;
-      waitModeStateText.textContent = 'OFF';
-      btnWaitMode.classList.remove('btn-wait-active');
-    }
+    playbackState.waitMode = false;
+    playbackState.rhythmMode = false;
+    syncPracticeTimingModeUI();
     const wasWaiting = playbackState.isWaitingForStrike;
     playbackState.isWaitingForStrike = false;
     playbackState.waitStartedAtMs = null;
@@ -9586,7 +9558,10 @@ function applyPracticeMode(mode) {
 
 function syncPracticeTimingModeUI() {
   if (waitModeStateText) waitModeStateText.textContent = playbackState.waitMode ? 'ON' : 'OFF';
-  if (btnWaitMode) btnWaitMode.classList.toggle('btn-wait-active', playbackState.waitMode);
+  if (btnWaitMode) {
+    btnWaitMode.classList.toggle('btn-wait-active', playbackState.waitMode);
+    btnWaitMode.setAttribute('aria-pressed', playbackState.waitMode ? 'true' : 'false');
+  }
   if (rhythmModeStateText) rhythmModeStateText.textContent = playbackState.rhythmMode ? 'ON' : 'OFF';
   if (btnRhythmMode) {
     btnRhythmMode.classList.toggle('btn-rhythm-active', playbackState.rhythmMode);
@@ -9944,6 +9919,9 @@ if (highwayInstrumentSelect) {
       setStageViewMode('karaoke');
       showGrimoireToast('\uD83C\uDFA4 Switched to Vocal Lead — Karaoke Mode!');
     } else {
+      if (stageViewMode === 'karaoke') {
+        setStageViewMode('highway');
+      }
       const instObj = HIGHWAY_INSTRUMENTS.find((inst) => `instrument-${inst.id}` === val);
       if (instObj) {
         showGrimoireToast(`${instObj.icon} Switched to ${instObj.label}${currentSong?.stems ? ` (${instObj.shortLabel} stem muted for live play-along)` : ''}`);
@@ -10171,6 +10149,13 @@ if (btnSettingsOpenSync) {
     closeAllConservatoryPopovers();
     const hasStems = Boolean(currentSong?.stemAudioEls && Object.keys(currentSong.stemAudioEls).length > 0);
     if (audioSyncPopover && (currentSong?.backingAudioEl || hasStems)) {
+      if (settingsModal && !settingsModal.classList.contains('hidden')) {
+        previousSettingsOrigin = 'highway';
+        closeSettingsModal();
+      }
+      if (isTavernMenuVisible) {
+        hideTavernMenu();
+      }
       updateAudioSyncUI();
       audioSyncPopover.classList.remove('hidden');
       if (btnAudioSync) {
@@ -10304,6 +10289,7 @@ function setSettingsTab(tab = 'audio') {
     const isMatch = btn.dataset.settingsTab === activeTab;
     btn.classList.toggle('active', isMatch);
     btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+    btn.tabIndex = isMatch ? 0 : -1;
   }
   for (const panel of settingsTabPanels) {
     const isMatch = panel.id === `settings-tab-panel-${activeTab}`;
@@ -10334,6 +10320,10 @@ function openSettingsModal({ origin = 'highway', tab = null } = {}) {
 }
 
 function closeSettingsModal() {
+  if (typeof latencyWizardState !== 'undefined' && latencyWizardState.active) {
+    stopLatencyCalibrationWizard();
+    if (latencyWizardStatus) latencyWizardStatus.classList.add('hidden');
+  }
   if (settingsModal) {
     settingsModal.classList.add('hidden');
   }
@@ -10342,8 +10332,12 @@ function closeSettingsModal() {
     btnToggleSettings.setAttribute('aria-expanded', 'false');
   }
   if (previousSettingsOrigin === 'tavern') {
-    showTavernMenu();
-    if (btnMenuSettings && typeof btnMenuSettings.focus === 'function') {
+    if (!isTavernMenuVisible) {
+      showTavernMenu();
+    }
+    if (previousSettingsFocusElement && typeof previousSettingsFocusElement.focus === 'function' && document.body.contains(previousSettingsFocusElement)) {
+      previousSettingsFocusElement.focus();
+    } else if (btnMenuSettings && typeof btnMenuSettings.focus === 'function') {
       btnMenuSettings.focus();
     }
   } else if (previousSettingsFocusElement && typeof previousSettingsFocusElement.focus === 'function' && document.body.contains(previousSettingsFocusElement)) {
@@ -10354,9 +10348,24 @@ function closeSettingsModal() {
   previousSettingsFocusElement = null;
 }
 
-for (const tabBtn of settingsTabButtons) {
+for (let i = 0; i < settingsTabButtons.length; i++) {
+  const tabBtn = settingsTabButtons[i];
   tabBtn.addEventListener('click', () => {
     setSettingsTab(tabBtn.dataset.settingsTab);
+  });
+  tabBtn.addEventListener('keydown', (e) => {
+    if (!settingsTabButtons.length) return;
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (i + 1) % settingsTabButtons.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (i - 1 + settingsTabButtons.length) % settingsTabButtons.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = settingsTabButtons.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      const targetBtn = settingsTabButtons[nextIdx];
+      setSettingsTab(targetBtn.dataset.settingsTab);
+      targetBtn.focus();
+    }
   });
 }
 
@@ -11817,7 +11826,12 @@ function closeGrimoireSourcingModal() {
     grimoireSourcingModal.classList.add('hidden');
   }
   if (previousSourcingOrigin === 'tavern') {
-    showTavernMenu();
+    if (!isTavernMenuVisible) {
+      showTavernMenu();
+    }
+    if (previousSourcingFocusElement && typeof previousSourcingFocusElement.focus === 'function' && document.body.contains(previousSourcingFocusElement)) {
+      previousSourcingFocusElement.focus();
+    }
   } else if (previousSourcingOrigin === 'grimoire' && grimoireSpellbookModal && !grimoireSpellbookModal.classList.contains('hidden')) {
     renderSpellbookSpread();
     if (previousSourcingFocusElement && typeof previousSourcingFocusElement.focus === 'function' && document.body.contains(previousSourcingFocusElement)) {
@@ -11856,7 +11870,12 @@ function closeQuestBoardModal() {
     questBoardModal.classList.add('hidden');
   }
   if (previousQuestBoardOrigin === 'tavern') {
-    showTavernMenu();
+    if (!isTavernMenuVisible) {
+      showTavernMenu();
+    }
+    if (previousQuestBoardFocusElement && typeof previousQuestBoardFocusElement.focus === 'function' && document.body.contains(previousQuestBoardFocusElement)) {
+      previousQuestBoardFocusElement.focus();
+    }
   } else if (previousQuestBoardFocusElement && typeof previousQuestBoardFocusElement.focus === 'function' && document.body.contains(previousQuestBoardFocusElement)) {
     previousQuestBoardFocusElement.focus();
   } else if (btnPlayPause) {
@@ -11923,7 +11942,15 @@ function updateQuestQueueUI(progressPct = null, badgeText = null) {
   const queuedCount = questJobQueue.length;
   const resolvedPct = typeof progressPct === 'number' ? progressPct : questLastProgressPct;
   const resolvedBadge = badgeText || questLastBadgeText || 'Processing';
-  const showBgPill = (isRunning && resolvedBadge !== 'Complete • Ingested!' && resolvedBadge !== 'Bundle Saved!') || queuedCount > 0;
+  const isTerminalBadge = (
+    resolvedBadge === 'Complete • Ingested!' ||
+    resolvedBadge === 'Bundle Saved!' ||
+    resolvedBadge === 'Spawn Failed' ||
+    resolvedBadge === 'Error' ||
+    resolvedBadge.startsWith('Exited (') ||
+    (questStatusBadge && (questStatusBadge.classList.contains('stage-error') || questStatusBadge.classList.contains('stage-complete')))
+  );
+  const showBgPill = (isRunning && !isTerminalBadge) || queuedCount > 0;
   if (questQueueBadge) {
     questQueueBadge.classList.toggle('hidden', queuedCount === 0);
     questQueueBadge.textContent = `Queue: ${queuedCount}`;
@@ -12249,6 +12276,7 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
       windowsHide: true
     });
     activeQuestChildProcess = child;
+    questLastProgressPct = 0;
 
     setQuestStageUI(
       'running',
@@ -12285,8 +12313,8 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
                 btnQuestLoadResult.classList.remove('hidden');
               }
             }
-            if (questBoardModal && questBoardModal.classList.contains('hidden')) {
-              showGrimoireToast(`\u2728 Background Quest Complete: "${payload.title || 'New Spell'}" is ready in The Grimoire!`);
+            if (grimoireSourcingModal && grimoireSourcingModal.classList.contains('hidden')) {
+              showGrimoireToast(`\u2728 Background Craft Complete: "${payload.title || 'New Spell'}" is ready in The Grimoire!`);
             }
             // Trigger immediate folder watcher scan so The Grimoire updates live
             setTimeout(() => scanWatchedDirectories(true), 120);
@@ -12331,17 +12359,17 @@ function runQuestBoardTranscriber({ selfTest = false, queuedJob = null } = {}) {
     const launchNextQueuedJobIfAny = () => {
       if (jobSettled) return;
       jobSettled = true;
-      updateQuestQueueUI();
       if (questJobQueue.length > 0) {
         const nextJob = questJobQueue.shift();
+        activeQuestChildProcess = null;
         updateQuestQueueUI();
         setTimeout(() => {
-          activeQuestChildProcess = null;
           runQuestBoardTranscriber({ queuedJob: nextJob });
         }, 120);
       } else {
         activeQuestChildProcess = null;
         if (btnSaveSongBundle) btnSaveSongBundle.disabled = false;
+        updateQuestQueueUI();
       }
     };
 
@@ -13785,7 +13813,7 @@ if (btnToggleBardDetails && tavernBardDetails && tavernBardCard) {
     const isNowHidden = tavernBardDetails.classList.toggle('hidden');
     tavernBardCard.classList.toggle('spotlight-collapsed', isNowHidden);
     btnToggleBardDetails.setAttribute('aria-expanded', String(!isNowHidden));
-    btnToggleBardDetails.innerHTML = isNowHidden ? '&#9662; Career &amp; Tracks' : '&#9652; Hide Tracks';
+    btnToggleBardDetails.innerHTML = isNowHidden ? '&#9662; XP &amp; Streak' : '&#9652; Hide XP &amp; Streak';
   };
   btnToggleBardDetails.addEventListener('click', toggleBardDetails);
   btnToggleBardDetails.addEventListener('keydown', (e) => {
@@ -13801,6 +13829,7 @@ if (tavernBardCard) {
     openBardAnnalsModal();
   });
   tavernBardCard.addEventListener('keydown', (e) => {
+    if (e.target !== tavernBardCard) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       openBardAnnalsModal();
@@ -13871,6 +13900,25 @@ if (btnCloseHowToPlay) {
 if (btnHowToPlayReady) {
   btnHowToPlayReady.addEventListener('click', () => {
     closeHowToPlayModal();
+    if (isTavernMenuVisible) {
+      hideTavernMenu();
+    }
+  });
+}
+
+if (omrReviewModal) {
+  omrReviewModal.addEventListener('click', (e) => {
+    if (e.target === omrReviewModal) closeOmrReviewModal();
+  });
+}
+if (setlistModal) {
+  setlistModal.addEventListener('click', (e) => {
+    if (e.target === setlistModal) closeSetlistModal();
+  });
+}
+if (lyricPasteModal) {
+  lyricPasteModal.addEventListener('click', (e) => {
+    if (e.target === lyricPasteModal) closeLyricPasteModal();
   });
 }
 
@@ -13916,8 +13964,8 @@ function startInteractiveTutorial() {
   loadBuiltInDemoSpell();
 
   playbackState.waitMode = true;
-  if (waitModeStateText) waitModeStateText.textContent = 'ON';
-  if (btnWaitMode) btnWaitMode.classList.add('btn-wait-active');
+  playbackState.rhythmMode = false;
+  syncPracticeTimingModeUI();
 
   tutorialState = advanceTutorialState(createTutorialState(), { type: 'start' });
   renderTutorialCoachBanner();

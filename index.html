@@ -576,7 +576,7 @@
       <!-- Right: Wait/Rhythm Mode Toggle, Unified 1-Click Practice Mode Selector, Backing Band & Tempo -->
       <div class="highway-routing-controls">
         <div id="practice-play-mode-segmented" class="view-mode-segmented practice-mode-segmented" role="group" aria-label="Practice timing mode">
-          <button id="btn-wait-mode" type="button" class="view-mode-btn btn-wait-active" title="Wait Mode pauses falling notes at the strike line until you play the required pitch(es), with 100ms chord roll forgiveness">
+          <button id="btn-wait-mode" type="button" class="view-mode-btn btn-wait-active" aria-pressed="true" title="Wait Mode pauses falling notes at the strike line until you play the required pitch(es), with 100ms chord roll forgiveness">
             &#9203; Wait <span id="wait-mode-state" class="sr-only">ON</span>
           </button>
           <button id="btn-rhythm-mode" type="button" class="view-mode-btn" aria-pressed="false" title="Rhythm Practice Mode: notes fall continuously in time with Perfect / Great / Good timing judgment">
@@ -1482,7 +1482,7 @@
             <button id="btn-run-quest-selftest" class="tavern-btn btn-gold-outline" title="Synthesize a polyphonic test audio track and run the Python ML + 6-stem pipeline right now">
               &#9889; Run ML Self-Test (2s)
             </button>
-            <button id="btn-quest-run-background" type="button" class="tavern-btn hidden" title="Close the Quest Board and continue processing queued jobs in the background while you practice">
+            <button id="btn-quest-run-background" type="button" class="tavern-btn hidden" title="Close Add &amp; Craft Spell and continue processing queued jobs in the background while you practice">
               &#127939; Practice While Processing
             </button>
             <button id="btn-quest-switch-to-bundle" type="button" class="tavern-btn" title="Already have a clean .mid or .musicxml file? Pair it with backing audio in Bundle Mode">
@@ -1499,7 +1499,7 @@
           <div class="quest-progress-labels">
             <span id="quest-progress-message">Ready to create a Clean Song Bundle or transcribe audio into ./Imports.</span>
             <div class="quest-progress-right">
-              <span id="quest-queue-badge" class="quest-stage-pill hidden" title="Queued Quest Board transcription jobs">Queue: 0</span>
+              <span id="quest-queue-badge" class="quest-stage-pill hidden" title="Queued Add &amp; Craft Spell transcription jobs">Queue: 0</span>
               <span id="quest-status-badge" class="quest-stage-pill stage-idle">Idle &bull; Ready</span>
               <strong id="quest-progress-pct">0%</strong>
             </div>
@@ -1507,7 +1507,7 @@
           <div class="xp-bar-track quest-progress-track">
             <div id="quest-progress-fill" class="quest-progress-fill" style="width: 0%;"></div>
           </div>
-          <pre id="quest-log-output" class="quest-log-output">[Quest Board Ready] Output destination: ./Imports/ (Auto-watched by The Grimoire)</pre>
+          <pre id="quest-log-output" class="quest-log-output">[Add &amp; Craft Spell Ready] Output destination: ./Imports/ (Auto-watched by The Grimoire)</pre>
         </div>
 
         <!-- Compact Section 2: External MIDI & Audio Archives (1-Click Browser Quick-Links) -->
@@ -1562,7 +1562,7 @@
               <p class="modal-subtitle">Instrument tone, MIDI routing, highway display &amp; save backups</p>
             </div>
           </div>
-          <button id="btn-close-settings" type="button" class="btn-icon" title="Close Settings (Esc)" aria-label="Close Audio &amp; Keyboard Settings">&#10005;</button>
+          <button id="btn-close-settings" type="button" class="modal-close-btn" title="Close Settings (Esc)" aria-label="Close Audio &amp; Keyboard Settings">&#10005;</button>
         </div>
 
         <div class="settings-tabs-bar" role="tablist" aria-label="Settings Categories">
@@ -2011,7 +2011,7 @@
 
         <div class="modal-actions">
           <button id="btn-start-guided-tutorial" class="tavern-btn tavern-btn-primary">&#127891; Start Guided Tutorial</button>
-          <button id="btn-how-to-play-ready" class="tavern-btn tavern-btn">&#9876; Take the Stage</button>
+          <button id="btn-how-to-play-ready" class="tavern-btn">&#9876; Take the Stage</button>
         </div>
       </div>
     </div>

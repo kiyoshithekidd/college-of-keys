@@ -21,7 +21,9 @@ function createSpellbookUI(ctx) {
     pausePlayback, closeAllConservatoryPopovers, closeStreakPopover,
     ensureAudioReady, getActiveInstrument, getBackingAudioVolumeFromSlider,
     showGrimoireToast, loadGrimoireEntry, resetPlaybackToStart, updateTavernMenuStats,
-    openSongBundleModal,
+    PREVIEW_DURATION_SEC = 30,
+    getMidiCleanupGlobalEnabled,
+    clampAudioOffsetSec: ctxClampAudioOffsetSec,
     // DOM elements
     grimoireSpellbookModal, grimoireCountBadge, spellbookSearchInput, spellbookSearchRow,
     btnSpellbookFavoritesFilter, spellbookFavCount, spellbookSongList, spellbookEmptyState,
@@ -37,6 +39,7 @@ function createSpellbookUI(ctx) {
     spellbookDetailDuration, spellbookDetailNps, spellbookDetailNotes,
     spellbookDetailPlays, spellbookDetailBestAcc, spellbookDetailLastAcc,
     spellbookDetailTotalXp, spellbookDetailLastPlayed, spellbookDetailAudioBadge,
+    spellbookBundleStrip: ctxSpellbookBundleStrip,
     spellbookBundleNotesChip, spellbookBundleSheetChip, spellbookBundleAudioChip,
     spellbookBundleSpotifyLink, btnSpellbookBundle,
     btnSpellbookLoadSong, btnSpellbookPreviewSong, btnSpellbookFavoriteSong, btnSpellbookDeleteSong,
@@ -638,7 +641,7 @@ function createSpellbookUI(ctx) {
           } else {
             emptyText.textContent = query
               ? `No songs matched "${query}". Clear the search box or check other tiers.`
-              : `No ${tier.title.toLowerCase()} cataloged in your grimoire yet. Visit the Quest Board to forge new spells!`;
+              : `No ${tier.title.toLowerCase()} cataloged in your grimoire yet. Click Add / Transcribe to forge new spells!`;
           }
         }
       }
@@ -891,8 +894,9 @@ function createSpellbookUI(ctx) {
     const validYoutube = Boolean(entry.youtubeUrl && /^https?:\/\/\S+$/i.test(entry.youtubeUrl));
     const isBuiltInDemo = entry.filePath === 'BUILTIN_DEMO';
 
-    if (spellbookBundleStrip) {
-      spellbookBundleStrip.classList.remove('hidden');
+    const bundleStripEl = ctxSpellbookBundleStrip || (typeof spellbookBundleStrip !== 'undefined' ? spellbookBundleStrip : null);
+    if (bundleStripEl) {
+      bundleStripEl.classList.remove('hidden');
     }
     if (spellbookBundleNotesChip) {
       if (entry.isTxtVocalChart) {
@@ -904,9 +908,12 @@ function createSpellbookUI(ctx) {
         spellbookBundleNotesChip.title = 'Syllable-timed .txt vocal chart';
       } else {
         const noteType = isMusicXmlFileName(entry.fileName || '') ? 'XML' : 'MIDI';
+        const globalCleanup = typeof getMidiCleanupGlobalEnabled === 'function'
+          ? Boolean(getMidiCleanupGlobalEnabled())
+          : (typeof midiCleanupGlobalEnabled !== 'undefined' && Boolean(midiCleanupGlobalEnabled));
         const isClean = entry._appliedCleanupEnabled !== undefined
           ? Boolean(entry._appliedCleanupEnabled)
-          : Boolean(midiCleanupGlobalEnabled);
+          : globalCleanup;
         spellbookBundleNotesChip.textContent = isClean
           ? `\uD83C\uDFB9 ${noteType} \u2022 Clean`
           : `\uD83C\uDFB9 ${noteType}`;
@@ -928,7 +935,8 @@ function createSpellbookUI(ctx) {
     if (spellbookBundleAudioChip) {
       spellbookBundleAudioChip.classList.toggle('chip-missing', !hasAudio);
       if (hasAudio) {
-        const off = clampAudioOffsetSec(entry.audioOffsetSec || 0);
+        const clampOff = typeof ctxClampAudioOffsetSec === 'function' ? ctxClampAudioOffsetSec : clampAudioOffsetSec;
+        const off = clampOff(entry.audioOffsetSec || 0);
         const offBadge = Math.abs(off) >= 0.005 ? ` (${off >= 0 ? '+' : ''}${off.toFixed(2)}s)` : '';
         const audioLabel = entry.backingAudioPath
           ? path.basename(entry.backingAudioPath)
@@ -1032,6 +1040,7 @@ function createSpellbookUI(ctx) {
 
     stopGrimoirePreview();
     loadGrimoireEntry(entry);
+    ctx.previousSpellbookOrigin = 'highway';
     closeGrimoireSpellbook();
     hideTavernMenu();
     resetPlaybackToStart();
