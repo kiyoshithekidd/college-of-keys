@@ -860,7 +860,7 @@ const playbackState = {
   fallingNoteLabelMode: normalizeFallingLabelMode(localStorage.getItem(FALLING_LABEL_MODE_STORAGE_KEY) || 'notes'),
   sustainLaneEnabled: localStorage.getItem(SUSTAIN_LANE_STORAGE_KEY) !== 'false',
   metronomeCountInEnabled: localStorage.getItem(METRONOME_COUNTIN_STORAGE_KEY) === 'true',
-  metronomeClickEnabled: localStorage.getItem(METRONOME_CLICK_STORAGE_KEY) === 'true',
+  metronomeClickEnabled: false,
   lastHighwayHeight: 480,
   handIsolation: 'both',           // 'both' | 'track1' | 'track2'
   accompanimentMode: 'auto-other', // 'auto-other' | 'mute-other' | 'auto-both'
@@ -972,6 +972,7 @@ const songSessionStats = {
   hasRecordedCompletion: false,
   measureStats: {},
   d20Outcome: null,
+  campaignResolved: false,
   inspirationCharge: 0,
   inspirationBurstRemainingSec: 0,
   lastBurstHudSyncMs: 0
@@ -1734,6 +1735,7 @@ function parseMidiBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath 
           name: n.name,
           time: n.time,
           ticks: n.ticks,
+          rawDuration: n.duration,
           duration: Math.max(0.05, n.duration),
           durationTicks: n.durationTicks,
           velocity: Math.round((n.velocity ?? 0.8) * 127),
@@ -2394,6 +2396,10 @@ function setStageViewMode(mode, { announceToast = false } = {}) {
   }
 
   if (nextMode === 'karaoke') {
+    if (externalInstrumentRig && externalInstrumentRig.activeAudioMidiNote !== null) {
+      handleNoteOff(externalInstrumentRig.activeAudioMidiNote);
+      externalInstrumentRig.activeAudioMidiNote = null;
+    }
     if (arcaneDrillsUI && arcaneDrillsUI.isActive()) {
       arcaneDrillsUI.closeDrills();
     }
@@ -2875,6 +2881,7 @@ function resetSongSessionStats() {
   songSessionStats.hasRecordedCompletion = false;
   songSessionStats.measureStats = {};
   songSessionStats.d20Outcome = null;
+  songSessionStats.campaignResolved = false;
   songSessionStats.inspirationCharge = 0;
   songSessionStats.inspirationBurstRemainingSec = 0;
   songSessionStats.lastBurstHudSyncMs = 0;
@@ -5200,17 +5207,22 @@ function animationLoop(timestamp) {
     const prevTime = playbackState.currentTime;
     let proposedTime = prevTime + dt * playbackState.playbackSpeed;
 
+    const effectiveClickEnabled =
+      playbackState.metronomeClickEnabled &&
+      stageViewMode !== 'karaoke' &&
+      playbackState.accompanimentMode !== 'auto-both';
     if (
       !playbackState.isWaitingForStrike &&
-      (playbackState.metronomeCountInEnabled || playbackState.metronomeClickEnabled)
+      (playbackState.metronomeCountInEnabled || effectiveClickEnabled)
     ) {
       const clicks = findMetronomeClicksInWindow(prevTime, proposedTime, {
         bpm: currentSong.bpm,
         beatsPerMeasure: currentSong.beatsPerMeasure || 4,
         timeSigDenominator: currentSong.timeSigDenominator || 4,
         countInEnabled: playbackState.metronomeCountInEnabled,
-        clickEnabled: playbackState.metronomeClickEnabled,
-        leadInSec: getEffectiveLeadInSeconds()
+        clickEnabled: effectiveClickEnabled,
+        leadInSec: getEffectiveLeadInSeconds(),
+        beatOriginSec: currentSong.audioOffsetSec || 0
       });
       for (const c of clicks) {
         playMetronomeClick(c.isAccent);
@@ -5683,6 +5695,7 @@ function extractGrimoireEntryFromBuffer(arrayBuffer, fileName, filePath, sourceT
           name: n.name,
           time: n.time,
           ticks: n.ticks,
+          rawDuration: n.duration,
           duration: Math.max(0.05, n.duration),
           durationTicks: n.durationTicks,
           velocity: Math.round((n.velocity ?? 0.8) * 127)
@@ -7789,6 +7802,13 @@ function setExternalInstrumentSourceMode(mode, { autoRouteHighway = true } = {})
     audioInputRoutingRows.classList.toggle('hidden', !isAudioMode);
   }
 
+  if (nextMode !== 'gamepad-strum' && externalInstrumentRig.gamepadHeldMidis && externalInstrumentRig.gamepadHeldMidis.size > 0) {
+    for (const midi of externalInstrumentRig.gamepadHeldMidis.values()) {
+      handleNoteOff(midi);
+    }
+    externalInstrumentRig.gamepadHeldMidis.clear();
+  }
+
   if (isAudioMode) {
     refreshAudioInputDeviceList();
   } else if (externalInstrumentRig.audioListening) {
@@ -7845,6 +7865,8 @@ async function refreshAudioInputDeviceList() {
   }
 }
 
+let liveAudioInputSeq = 0;
+
 async function startLiveAudioInstrumentInput() {
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
     showGrimoireToast('Web Audio Line-In / Microphone API is not available in this environment.', 'warning');
@@ -7852,6 +7874,7 @@ async function startLiveAudioInstrumentInput() {
   }
   try {
     stopLiveAudioInstrumentInput();
+    const requestSeq = ++liveAudioInputSeq;
     const constraints = {
       audio: {
         echoCancellation: false,
@@ -7863,11 +7886,17 @@ async function startLiveAudioInstrumentInput() {
       }
     };
     const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    if (requestSeq !== liveAudioInputSeq) {
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
+      return false;
+    }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const audioCtx = new AudioCtx();
     const source = audioCtx.createMediaStreamSource(stream);
     const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 2048;
+    analyser.fftSize = 4096;
     source.connect(analyser);
 
     externalInstrumentRig.audioStream = stream;
@@ -7905,6 +7934,7 @@ function clearAudioDrumReleaseTimers() {
 }
 
 function stopLiveAudioInstrumentInput() {
+  liveAudioInputSeq += 1;
   clearAudioDrumReleaseTimers();
   if (externalInstrumentRig.activeAudioMidiNote !== null) {
     handleNoteOff(externalInstrumentRig.activeAudioMidiNote);
@@ -7933,6 +7963,20 @@ function stopLiveAudioInstrumentInput() {
   }
   if (audioInputMeterFill) {
     audioInputMeterFill.style.width = '0%';
+  }
+  const activeMidiNames = [];
+  if (typeof midiAccess !== 'undefined' && midiAccess && midiAccess.inputs) {
+    for (const input of midiAccess.inputs.values()) {
+      if (input.state === 'connected') {
+        activeMidiNames.push(input.name || 'MIDI Device');
+      }
+    }
+  }
+  if (activeMidiNames.length > 0) {
+    const namesStr = activeMidiNames.join(', ');
+    setMidiStatus('connected', `MIDI: ${namesStr}`, `Connected Web MIDI Controller: ${namesStr}`);
+  } else {
+    setMidiStatus('waiting', 'QWERTY / Mouse', 'No Physical MIDI Keyboard Detected — Mouse & QWERTY Piano Active');
   }
   updateKaraokeHudStats();
   updateLiveTunerReadout(null);
@@ -10558,12 +10602,40 @@ if (toggleCountIn) {
   });
 }
 
+const btnMetronomeToggle = document.getElementById('btn-metronome-toggle');
+const metronomeToggleStateEl = document.getElementById('metronome-toggle-state');
+
+function syncMetronomeClickUI(enabled) {
+  const active = Boolean(enabled);
+  if (toggleMetronomeClick) {
+    toggleMetronomeClick.checked = active;
+  }
+  if (btnMetronomeToggle) {
+    btnMetronomeToggle.classList.toggle('active', active);
+    btnMetronomeToggle.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+  if (metronomeToggleStateEl) {
+    metronomeToggleStateEl.textContent = active ? 'ON' : 'OFF';
+  }
+}
+
+syncMetronomeClickUI(playbackState.metronomeClickEnabled);
+
 if (toggleMetronomeClick) {
-  toggleMetronomeClick.checked = Boolean(playbackState.metronomeClickEnabled);
   toggleMetronomeClick.addEventListener('change', (e) => {
     playbackState.metronomeClickEnabled = Boolean(e.target.checked);
     localStorage.setItem(METRONOME_CLICK_STORAGE_KEY, String(playbackState.metronomeClickEnabled));
+    syncMetronomeClickUI(playbackState.metronomeClickEnabled);
     e.target.blur();
+  });
+}
+
+if (btnMetronomeToggle) {
+  btnMetronomeToggle.addEventListener('click', (e) => {
+    playbackState.metronomeClickEnabled = !playbackState.metronomeClickEnabled;
+    localStorage.setItem(METRONOME_CLICK_STORAGE_KEY, String(playbackState.metronomeClickEnabled));
+    syncMetronomeClickUI(playbackState.metronomeClickEnabled);
+    e.currentTarget.blur();
   });
 }
 

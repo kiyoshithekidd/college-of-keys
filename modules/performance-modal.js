@@ -778,6 +778,16 @@ function createPerformanceModalModule(deps) {
     // One roll per song: if already rolled this session, show settled outcome without re-rolling
     if (songSessionStats.d20Outcome) {
       applyD20OutcomeToModal(songSessionStats.d20Outcome, false);
+      if (
+        recordPlay &&
+        !songSessionStats.campaignResolved &&
+        typeof resolveCampaignVenueCheck === 'function' &&
+        deps.activeCampaignVenueId &&
+        !activeSetlistState.active
+      ) {
+        songSessionStats.campaignResolved = true;
+        resolveCampaignVenueCheck(songSessionStats.d20Outcome.total);
+      }
       return;
     }
 
@@ -816,8 +826,9 @@ function createPerformanceModalModule(deps) {
           songSessionStats.d20Outcome = outcome;
           if (outcome.bonusXp > 0) {
             awardBardXp(outcome.bonusXp);
-            if (activeSetlistState?.active || typeof activeSetlistState?.totalXpEarned === 'number') {
+            if (activeSetlistState?.active) {
               activeSetlistState.totalXpEarned = (Number(activeSetlistState.totalXpEarned) || 0) + outcome.bonusXp;
+              updatePerformanceModalSetlistUI({ recordPlay, totalAttempts });
             }
             refreshModalXpSection();
           }
@@ -828,10 +839,12 @@ function createPerformanceModalModule(deps) {
           if (
             recordPlay &&
             totalAttempts > 0 &&
+            !songSessionStats.campaignResolved &&
             typeof resolveCampaignVenueCheck === 'function' &&
             deps.activeCampaignVenueId &&
             !activeSetlistState.active
           ) {
+            songSessionStats.campaignResolved = true;
             resolveCampaignVenueCheck(outcome.total);
           }
           if (outcome.tier === 'nat-20') {

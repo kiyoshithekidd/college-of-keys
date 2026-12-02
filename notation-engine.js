@@ -368,8 +368,12 @@ function buildKeySigMap(keySigsInput = [], fallbackVfKey = 'C') {
         // @tonejs/midi maps SMF 0xFF 0x59 key byte using major keySignatureKeys[sf + 7] even when scale === 'minor'
         resolvedFifths = MAJOR_KEY_TO_FIFTHS[rawKeyStr];
         rawKeyStr = VF_MINOR_KEYS_BY_FIFTHS[resolvedFifths] || rawKeyStr;
-      } else if (rawKeyStr && scaleIsMinor && !rawKeyStr.endsWith('m')) {
-        rawKeyStr = `${rawKeyStr}m`;
+      } else if (rawKeyStr && scaleIsMinor) {
+        if (/\bminor\b/i.test(rawKeyStr)) {
+          rawKeyStr = rawKeyStr.replace(/\s*minor\b/i, 'm').trim();
+        } else if (!rawKeyStr.endsWith('m')) {
+          rawKeyStr = `${rawKeyStr}m`;
+        }
       }
       const vfKeySpec = normalizeVfKeySpec(rawKeyStr, resolvedFifths, ks.scale || ks.mode);
       cleaned.push({

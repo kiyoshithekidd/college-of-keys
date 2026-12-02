@@ -106,3 +106,21 @@ test('every drill in DRILL_CATALOG generates valid non-empty steps', () => {
     assert.ok(d.contextPitchClasses.length >= 3, `${spec.id} should have context pitch classes`);
   }
 });
+
+test('#291 completed drill session ignores trailing handleNoteOn strikes', () => {
+  let clock = 1000;
+  const drill = generateDrill({ key: 'C', drillId: 'scale_major', hand: 'rh' });
+  const session = createDrillSession(drill, { nowFn: () => clock });
+  for (const step of drill.steps) {
+    clock += 100;
+    for (const midi of step.targetMidis) {
+      session.handleNoteOn(midi, clock);
+    }
+  }
+  const doneProgress = session.getProgress();
+  assert.equal(doneProgress.completed, true);
+  const extra = session.handleNoteOn(60, clock + 100);
+  assert.equal(extra.stepAdvanced, false);
+  assert.ok(!extra.completedNow);
+  assert.equal(extra.progress.correctHits, doneProgress.correctHits);
+});

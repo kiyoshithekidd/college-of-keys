@@ -122,8 +122,11 @@ function createArcaneDrillsUI(deps) {
     if (handSelectEl) handSelectEl.value = prefs.hand;
   }
 
+  let completionAwarded = false;
+
   function startSelectedDrill() {
     clearDemoTimers();
+    completionAwarded = false;
     const key = keySelectEl ? keySelectEl.value : 'C';
     const drillId = typeSelectEl ? typeSelectEl.value : 'scale_major';
     const hand = handSelectEl ? handSelectEl.value : 'rh';
@@ -171,6 +174,8 @@ function createArcaneDrillsUI(deps) {
   }
 
   function handleDrillCompleted(progress) {
+    if (completionAwarded) return;
+    completionAwarded = true;
     const prefs = loadPrefs();
     savePrefs({ completedCount: prefs.completedCount + 1 });
 
@@ -197,7 +202,7 @@ function createArcaneDrillsUI(deps) {
   }
 
   function handleNoteOn(midi) {
-    if (!active || !session) return false;
+    if (!active || !session || completionAwarded) return false;
     const res = session.handleNoteOn(midi);
     if (res.wrongKey) {
       wrongFlashMidi = midi;
@@ -206,7 +211,7 @@ function createArcaneDrillsUI(deps) {
       wrongFlashMidi = null;
     }
     renderHUD();
-    if (res.completed) {
+    if (res.completed && !completionAwarded) {
       handleDrillCompleted(res.progress);
     }
     if (typeof requestCanvasRender === 'function') requestCanvasRender();

@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.16.3] - 2026-12-02
+
+### Fixed
+- **Metronome Sync, Beat 1 Count-In & ML Tempo Estimation (`#272`):** Updated `findMetronomeClicksInWindow` (`highway-practice-tools.js`) to include Beat 1 on the initial count-in frame and align song-body clicks to `beatOriginSec` (`currentSong.audioOffsetSec || 0`), and added `_normalize_estimated_bpm()` in `python_ml/transcribe_quest.py` to octave-fold `> 165 BPM` estimates down so slow ballads no longer lock to `200 BPM`.
+- **Default Metronome Click Off & Bar 2 Toggle (`#274`):** Defaulted `playbackState.metronomeClickEnabled` to `false` on boot, added a Bar 2 `#btn-metronome-toggle` pill synced with `#toggle-metronome-click`, and auto-suppressed audible metronome clicks in Karaoke Mode and Listen Only (`auto-both`).
+- **Arcane Drills Completion Idempotency (`#291`):** Added `completionAwarded` guard in `modules/arcane-drills-ui.js` so finishing a drill only awards XP and increments `completedCount` once across trailing hits.
+- **Campaign, Setlist & Tier Parsing Integrity (`#293`):** Resolved `resolveCampaignVenueCheck` when a mid-song d20 roll had already settled without finalizing campaign progress, gated `activeSetlistState.totalXpEarned` strictly on `activeSetlistState?.active`, refreshed the setlist UI after `outcome.bonusXp`, and guarded `null`/`undefined`/`''` `difficultyIndex` values in `parseCampaignTierIndex` and `parseCollegeTierIndex`.
+- **Drum/Bass MIDI Hygiene & Live Audio Pitch Range (`#295`):** Excluded GM Splash Cymbal `55` from Closed Hi-Hat (`instrument-input.js` & `midi-hygiene.js`), made bass note sorting strictly transitive, preserved `rawDuration` in `renderer.js` so `< 45ms` ghost-note filtering works in `cleanPlayableHandNotes`, and increased live audio pitch `analyser.fftSize` to `4096` for Bass `E1`/`F1`.
+- **Score Mode Chord Banner & D Minor Key Signature (`#297`):** Updated `notation-engine.js` `buildKeySigMap()` so `"D minor"` normalizes to `"Dm"` instead of `"D minorm"`, and added `updateChordBannerHUD(playbackState.currentTime)` to Score Mode rendering in `modules/highway-renderer.js`.
+- **External Input Lifecycle & Studio Monitor Bleed Guard (`#299`):** Removed `studio monitor` from `headphonesDetected` in `instrument-input.js`, added `liveAudioInputSeq` async race guard and MIDI status pill restoration in `renderer.js`, and released held `gamepadHeldMidis` / `activeAudioMidiNote` on mode or Karaoke switches.
+- **Grimoire Preview Cleanup & Async Test Hygiene (`#300`):** Wrapped `startRecordingPreview()` setup in `try/catch` calling `stopPreview()` and `onError()` on failure (`grimoire-preview.js`), made `record()` async in `tests/regression.test.js`, and added `addEventListener`/`removeEventListener` to `FakeAudio`.
+
 ## [1.16.2] - 2026-12-02
 
 ### Fixed

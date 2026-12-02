@@ -154,6 +154,16 @@ class TestOmrImportHelpers(unittest.TestCase):
             self.assertEqual(len(parts[1].findall("measure")), 3)
             self.assertTrue(any("part 2" in w for w in warnings))
 
+    def test_normalize_estimated_bpm_octave_folds_extremes(self):
+        """Regression test for #272: slow ballad BPMs are preserved and >165 BPM octave-folds down."""
+        import transcribe_quest
+        self.assertEqual(transcribe_quest._normalize_estimated_bpm(200.0), 100)
+        self.assertEqual(transcribe_quest._normalize_estimated_bpm(180.0), 90)
+        self.assertEqual(transcribe_quest._normalize_estimated_bpm(63.0), 63)
+        self.assertEqual(transcribe_quest._normalize_estimated_bpm(40.0), 80)
+        self.assertEqual(transcribe_quest._normalize_estimated_bpm(None), 120)
+        self.assertEqual(transcribe_quest._normalize_estimated_bpm(float("nan")), 120)
+
 
 if __name__ == "__main__":
     unittest.main()

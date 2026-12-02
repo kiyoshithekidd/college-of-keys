@@ -180,88 +180,94 @@ function createGrimoirePreviewController({
       return false;
     }
 
-    const startOffset = Math.max(0, Number(entry.audioOffsetSec) || 0);
-    let effectiveOffset = startOffset;
-    const rawUrl = pathToFileURL(entry.backingAudioPath);
-    const audioSrc = typeof rawUrl === 'string' ? rawUrl : (rawUrl && rawUrl.href ? rawUrl.href : String(rawUrl));
-    const el = new AudioCtor(audioSrc);
-    el.preload = 'auto';
-    const rawVol = Number(getBackingVolume(entry));
-    el.volume = Math.max(0, Math.min(1, Number.isFinite(rawVol) ? rawVol : 0.8));
+    try {
+      const startOffset = Math.max(0, Number(entry.audioOffsetSec) || 0);
+      let effectiveOffset = startOffset;
+      const rawUrl = pathToFileURL(entry.backingAudioPath);
+      const audioSrc = typeof rawUrl === 'string' ? rawUrl : (rawUrl && rawUrl.href ? rawUrl.href : String(rawUrl));
+      const el = new AudioCtor(audioSrc);
+      el.preload = 'auto';
+      const rawVol = Number(getBackingVolume(entry));
+      el.volume = Math.max(0, Math.min(1, Number.isFinite(rawVol) ? rawVol : 0.8));
 
-    audioEl = el;
-    audioDisposed = false;
-    activeEntryId = entry.id;
-    activeSource = 'recording';
-    isPlaying = true;
-    elapsedSec = 0;
-    targetDurationSec = PREVIEW_DURATION_SEC;
-    emitState();
+      audioEl = el;
+      audioDisposed = false;
+      activeEntryId = entry.id;
+      activeSource = 'recording';
+      isPlaying = true;
+      elapsedSec = 0;
+      targetDurationSec = PREVIEW_DURATION_SEC;
+      emitState();
 
-    const seekAndPlay = async () => {
-      if (mySeq !== requestSeq || audioDisposed || audioEl !== el) return;
-      try {
-        if (Number.isFinite(el.duration) && el.duration > 0) {
-          if (startOffset > 0 && startOffset < el.duration) {
-            effectiveOffset = startOffset;
-            el.currentTime = effectiveOffset;
-          } else {
-            effectiveOffset = 0;
+      const seekAndPlay = async () => {
+        if (mySeq !== requestSeq || audioDisposed || audioEl !== el) return;
+        try {
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            if (startOffset > 0 && startOffset < el.duration) {
+              effectiveOffset = startOffset;
+              el.currentTime = effectiveOffset;
+            } else {
+              effectiveOffset = 0;
+            }
           }
+          const remaining = Number.isFinite(el.duration) && el.duration > 0
+            ? Math.max(1, el.duration - effectiveOffset)
+            : PREVIEW_DURATION_SEC;
+          targetDurationSec = Math.min(PREVIEW_DURATION_SEC, remaining);
+          await el.play();
+        } catch (err) {
+          if (mySeq !== requestSeq || audioDisposed) return;
+          stopPreview();
+          onError(`Could not play recording preview: ${err?.message || err}`);
         }
-        const remaining = Number.isFinite(el.duration) && el.duration > 0
-          ? Math.max(1, el.duration - effectiveOffset)
-          : PREVIEW_DURATION_SEC;
-        targetDurationSec = Math.min(PREVIEW_DURATION_SEC, remaining);
-        await el.play();
-      } catch (err) {
+      };
+
+      el.addEventListener('ended', () => {
         if (mySeq !== requestSeq || audioDisposed) return;
         stopPreview();
-        onError(`Could not play recording preview: ${err?.message || err}`);
-      }
-    };
+      });
 
-    el.addEventListener('ended', () => {
-      if (mySeq !== requestSeq || audioDisposed) return;
-      stopPreview();
-    });
-
-    el.addEventListener('error', () => {
-      if (mySeq !== requestSeq || audioDisposed) return;
-      stopPreview();
-      onError('Could not play recording preview audio.');
-    });
-
-    if (el.readyState >= 1) {
-      await seekAndPlay();
-    } else {
-      el.addEventListener('loadedmetadata', () => {
-        void seekAndPlay();
-      }, { once: true });
-      try {
-        el.load();
-      } catch {
-        // Ignore
-      }
-    }
-
-    if (mySeq !== requestSeq || audioDisposed) return false;
-
-    progressTimer = setInterval(() => {
-      if (mySeq !== requestSeq || audioDisposed || !audioEl) {
-        clearTimers();
-        return;
-      }
-      const cur = Math.max(0, (Number(audioEl.currentTime) || 0) - effectiveOffset);
-      elapsedSec = cur;
-      if (cur >= targetDurationSec) {
+      el.addEventListener('error', () => {
+        if (mySeq !== requestSeq || audioDisposed) return;
         stopPreview();
-        return;
-      }
-      emitState();
-    }, 100);
+        onError('Could not play recording preview audio.');
+      });
 
-    return true;
+      if (el.readyState >= 1) {
+        await seekAndPlay();
+      } else {
+        el.addEventListener('loadedmetadata', () => {
+          void seekAndPlay();
+        }, { once: true });
+        try {
+          el.load();
+        } catch {
+          // Ignore
+        }
+      }
+
+      if (mySeq !== requestSeq || audioDisposed) return false;
+
+      progressTimer = setInterval(() => {
+        if (mySeq !== requestSeq || audioDisposed || !audioEl) {
+          clearTimers();
+          return;
+        }
+        const cur = Math.max(0, (Number(audioEl.currentTime) || 0) - effectiveOffset);
+        elapsedSec = cur;
+        if (cur >= targetDurationSec) {
+          stopPreview();
+          return;
+        }
+        emitState();
+      }, 100);
+
+      return true;
+    } catch (err) {
+      stopPreview();
+      onError(`Could not initialize recording preview: ${err?.message || err}`);
+      return false;
+    }
   }
 
   async function startMidiPreview(entry, mySeq) {

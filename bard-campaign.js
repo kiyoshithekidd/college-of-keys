@@ -110,8 +110,9 @@ function buildVenueSetlistItems(venue, catalogEntries = []) {
     : [{ songId: 'builtin::demo', title: 'Ballad of the Silver Flagon (Demo Spell)', filePath: 'BUILTIN_DEMO', spellLevel: 1 }];
 
   const parseCampaignTierIndex = (entry) => {
-    if (Number.isFinite(Number(entry?.difficultyIndex))) {
-      return Math.max(0, Math.min(9, Math.floor(Number(entry.difficultyIndex))));
+    const rawDiff = entry?.difficultyIndex;
+    if (rawDiff !== null && rawDiff !== undefined && rawDiff !== '' && Number.isFinite(Number(rawDiff))) {
+      return Math.max(0, Math.min(9, Math.floor(Number(rawDiff))));
     }
     if (typeof entry?.spellLevel === 'number' && Number.isFinite(entry.spellLevel)) {
       return Math.max(0, Math.min(9, Math.floor(entry.spellLevel)));
