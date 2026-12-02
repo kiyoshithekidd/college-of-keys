@@ -216,7 +216,8 @@ function findMetronomeClicksInWindow(prevTime, curTime, {
   timeSigDenominator = 4,
   countInEnabled = false,
   clickEnabled = false,
-  leadInSec = 1.5
+  leadInSec = 1.5,
+  beatOriginSec = 0
 } = {}) {
   if (!Number.isFinite(prevTime) || !Number.isFinite(curTime) || curTime <= prevTime) {
     return [];
@@ -225,13 +226,18 @@ function findMetronomeClicksInWindow(prevTime, curTime, {
   const beats = Math.max(2, Math.min(12, Math.round(Number(beatsPerMeasure) || 4)));
   const denom = Math.max(1, Number(timeSigDenominator) || 4);
   const beatDur = (60 / safeBpm) * (4 / denom);
+  const origin = Number.isFinite(Number(beatOriginSec)) ? Number(beatOriginSec) : 0;
   const clicks = [];
 
   if (countInEnabled && prevTime < 0) {
     const startIdx = -beats;
+    const isInitialCountInFrame = Math.abs(prevTime + leadInSec) <= 0.0005;
     for (let i = startIdx; i < 0; i += 1) {
       const clickTime = i * beatDur;
-      if (clickTime >= -leadInSec - 0.02 && clickTime > prevTime && clickTime <= curTime) {
+      const inWindow = isInitialCountInFrame
+        ? (clickTime >= prevTime - 0.005 && clickTime <= curTime)
+        : (clickTime > prevTime && clickTime <= curTime);
+      if (clickTime >= -leadInSec - 0.02 && inWindow) {
         const beatInBar = ((i % beats) + beats) % beats;
         clicks.push({
           beatIndex: i,
@@ -243,11 +249,11 @@ function findMetronomeClicksInWindow(prevTime, curTime, {
     }
   }
 
-  if (clickEnabled && curTime >= 0) {
-    const firstBeat = Math.max(0, Math.floor(Math.max(0, prevTime) / beatDur));
-    const lastBeat = Math.floor(curTime / beatDur);
+  if (clickEnabled && curTime >= origin) {
+    const firstBeat = Math.max(0, Math.floor((Math.max(origin, prevTime) - origin) / beatDur));
+    const lastBeat = Math.floor((curTime - origin) / beatDur);
     for (let b = firstBeat; b <= lastBeat; b += 1) {
-      const clickTime = b * beatDur;
+      const clickTime = origin + b * beatDur;
       if (clickTime > prevTime && clickTime <= curTime) {
         const beatInBar = b % beats;
         clicks.push({

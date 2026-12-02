@@ -132,3 +132,42 @@ test('#183 count-in metronome beat detection & section jump markers', () => {
   });
   assert.deepEqual(fallbackMarkers.map((m) => m.label), ['Bar 9', 'Bar 17']);
 });
+
+test('#272 initial count-in frame includes Beat 1 and song-body clicks align to beatOriginSec', () => {
+  const dur = computeCountInDurationSec(120, 4);
+  const firstFrameClicks = findMetronomeClicksInWindow(-dur, -dur + 0.016, {
+    bpm: 120,
+    beatsPerMeasure: 4,
+    countInEnabled: true,
+    clickEnabled: false,
+    leadInSec: dur
+  });
+  assert.equal(firstFrameClicks.length, 1);
+  assert.equal(firstFrameClicks[0].isAccent, true);
+
+  const frame2HighHz = findMetronomeClicksInWindow(-dur + 0.002, -dur + 0.004, {
+    bpm: 120,
+    beatsPerMeasure: 4,
+    countInEnabled: true,
+    clickEnabled: false,
+    leadInSec: dur
+  });
+  assert.equal(frame2HighHz.length, 0);
+
+  const originClicks = findMetronomeClicksInWindow(0.30, 0.90, {
+    bpm: 120,
+    beatsPerMeasure: 4,
+    countInEnabled: false,
+    clickEnabled: true,
+    leadInSec: 0,
+    beatOriginSec: 0.35
+  });
+  assert.equal(originClicks.length, 2);
+  assert.equal(originClicks[0].beatIndex, 0);
+  assert.equal(originClicks[0].beatNumber, 1);
+  assert.equal(originClicks[0].isAccent, true);
+  assert.equal(originClicks[0].isCountIn, false);
+  assert.equal(originClicks[1].beatIndex, 1);
+  assert.equal(originClicks[1].beatNumber, 2);
+  assert.equal(originClicks[1].isAccent, false);
+});

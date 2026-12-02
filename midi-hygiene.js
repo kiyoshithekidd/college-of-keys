@@ -306,7 +306,8 @@ function cleanPlayableHandNotes(noteArr, handTrack, { maxChordVoices = 4 } = {})
     const hasSolidNote = group.some((g) => g.duration >= 0.12 && (g.velocity ?? 90) >= 60);
     const nonGhost = [];
     for (const g of group) {
-      if (hasSolidNote && g.duration < 0.045 && (g.velocity ?? 90) < 45) {
+      const effectiveDur = Number.isFinite(Number(g.rawDuration)) ? Number(g.rawDuration) : g.duration;
+      if (hasSolidNote && effectiveDur < 0.045 && (g.velocity ?? 90) < 45) {
         removedCount += 1;
       } else {
         nonGhost.push(g);
@@ -721,14 +722,14 @@ function mapInstrumentHighwayNotes(rawTracks = [], instrumentId = 'piano', songD
       } else if (p === 38 || p === 40 || p === 37 || p === 39) {
         mappedPitch = 50; // Snare -> D3 (LH Blue)
         isLh = true;
-      } else if (p === 42 || p === 44 || (p >= 53 && p <= 56)) {
-        mappedPitch = 60; // Closed Hat / Cowbell -> C4 (RH Gold)
+      } else if (p === 42 || p === 44 || p === 53 || p === 54 || p === 56) {
+        mappedPitch = 60; // Closed Hat / Ride Bell / Tambourine / Cowbell -> C4 (RH Gold)
       } else if (p === 46 || p === 51 || p === 59) {
         mappedPitch = 62; // Open Hat / Ride -> D4 (RH Gold)
       } else if ((p >= 41 && p <= 48) || p === 50) {
         mappedPitch = 64; // Toms (incl. GM High Tom 50) -> E4 (RH Gold)
       } else if (p === 49 || p === 57 || p === 52 || p === 55) {
-        mappedPitch = 67; // Crash -> G4 (RH Gold)
+        mappedPitch = 67; // Crash / Chinese / Splash -> G4 (RH Gold)
       } else {
         // Pitch-based fallback for audio-transcribed drum stems
         const bucket = p % 4;
@@ -780,7 +781,7 @@ function mapInstrumentHighwayNotes(rawTracks = [], instrumentId = 'piano', songD
     };
     const sortedBass = [...rawNotes].sort((a, b) => {
       const dt = a.time - b.time;
-      if (Math.abs(dt) >= 0.045) return dt;
+      if (dt !== 0) return dt;
       return foldBassMidi(a.originalMidi ?? a.midi ?? 40) - foldBassMidi(b.originalMidi ?? b.midi ?? 40);
     });
 

@@ -78,8 +78,8 @@ function translateGmDrumMidiToHighwayLane(rawMidi) {
   if (p === 37 || p === 38 || p === 39 || p === 40) {
     return GM_DRUM_HIGHWAY_LANES.SNARE; // Side Stick / Acoustic Snare / Clap / Electric Snare -> D3 (50)
   }
-  if (p === 42 || p === 44 || (p >= 53 && p <= 56)) {
-    return GM_DRUM_HIGHWAY_LANES.HAT_CLOSED; // Closed Hi-Hat / Pedal Hi-Hat / Cowbell -> C4 (60)
+  if (p === 42 || p === 44 || p === 53 || p === 54 || p === 56) {
+    return GM_DRUM_HIGHWAY_LANES.HAT_CLOSED; // Closed Hi-Hat / Pedal Hi-Hat / Ride Bell / Tambourine / Cowbell -> C4 (60)
   }
   if (p === 46 || p === 51 || p === 59) {
     return GM_DRUM_HIGHWAY_LANES.HAT_OPEN; // Open Hi-Hat / Ride Cymbal 1 & 2 -> D4 (62)
@@ -376,7 +376,7 @@ function assessMicAndBleedGuard(devices = []) {
   }
 
   const headphonesDetected = outputs.some((o) =>
-    /headphone|headset|airpods|earbuds|earphone|buds|studio monitor|usb audio/i.test(o.label)
+    /headphone|headset|airpods|earbuds|earphone|buds|usb audio/i.test(o.label)
   );
   const speakersLikely = outputs.length === 0 || !headphonesDetected;
 

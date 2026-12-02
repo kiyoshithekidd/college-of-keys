@@ -748,6 +748,7 @@ function createHighwayRenderer(deps) {
     } else {
       // Score Mode: Still collect active strike-line piano key guides while sheet music fills the stage
       strikeLineGuides = drawFallingSpellHighway(strikeLineY, width, strikeLineY, true);
+      updateChordBannerHUD(playbackState.currentTime);
     }
 
     // 2c. Issue #39: Draw Scrolling Grand-Staff Sheet Music Viewport in Split & Score modes

@@ -34,20 +34,20 @@ ipcMain.handle('open-folder-in-explorer', async (_event, targetDir) => {
 
 async function runUnitTests() {
   const results = [];
-  const record = (name, fn) => {
+  const record = async (name, fn) => {
     try {
-      fn();
+      await fn();
       results.push({ name, ok: true });
     } catch (err) {
       results.push({ name, ok: false, error: err.stack || err.message });
     }
   };
 
-  record('Electron runtime version is 45.x', () => {
+  await record('Electron runtime version is 45.x', () => {
     assert.ok(process.versions.electron.startsWith('45.'), `Expected 45.x, got ${process.versions.electron}`);
   });
 
-  record('bard-achievements module', () => {
+  await record('bard-achievements module', () => {
     const mod = require(path.join(REPO_ROOT, 'bard-achievements.js'));
     const evalRes = mod.evaluateAchievements({ songsCompleted: 1, rolledFace: 20, accuracyPct: 100, totalAttempts: 12 }, {});
     assert.ok(evalRes.newlyUnlocked.length >= 3);
@@ -56,7 +56,7 @@ async function runUnitTests() {
     assert.strictEqual(summary.unlockedCount, evalRes.newlyUnlocked.length);
   });
 
-  record('bard-campaign module', () => {
+  await record('bard-campaign module', () => {
     const mod = require(path.join(REPO_ROOT, 'bard-campaign.js'));
     assert.strictEqual(mod.CAMPAIGN_VENUES.length, 4);
     assert.strictEqual(mod.isVenueUnlocked('street-corner', {}), true);
@@ -67,7 +67,7 @@ async function runUnitTests() {
     assert.strictEqual(mod.isVenueUnlocked('silver-flagon', check.nextProgress), true);
   });
 
-  record('bard-colleges module', () => {
+  await record('bard-colleges module', () => {
     const mod = require(path.join(REPO_ROOT, 'bard-colleges.js'));
     assert.strictEqual(mod.BARD_COLLEGES.length, 3);
     const prog = { enrolledCollegeId: 'lore', completedDrills: {}, collegeSongsCompleted: { lore: 0 } };
@@ -76,7 +76,7 @@ async function runUnitTests() {
     assert.ok(res.newlyCompletedDrills.some((d) => d.id === 'lore-wait-practice'));
   });
 
-  record('guild-tutorial module', () => {
+  await record('guild-tutorial module', () => {
     const mod = require(path.join(REPO_ROOT, 'guild-tutorial.js'));
     let st = mod.createTutorialState();
     st = mod.advanceTutorialState(st, { type: 'start' });
@@ -91,7 +91,7 @@ async function runUnitTests() {
     assert.strictEqual(st.completed, true);
   });
 
-  record('tavern-setlists module', () => {
+  await record('tavern-setlists module', () => {
     const mod = require(path.join(REPO_ROOT, 'tavern-setlists.js'));
     assert.strictEqual(mod.getCrowdMoodForEnergy(85).id, 'enchanted');
     assert.strictEqual(mod.getCrowdMoodForEnergy(10).id, 'asleep');
@@ -99,7 +99,7 @@ async function runUnitTests() {
     assert.strictEqual(rec.items.length, 1);
   });
 
-  record('omr-confidence module', () => {
+  await record('omr-confidence module', () => {
     const mod = require(path.join(REPO_ROOT, 'omr-confidence.js'));
     assert.strictEqual(mod.isOmrSheetFileName('score.pdf'), true);
     assert.strictEqual(mod.isOmrSheetFileName('song.mid'), false);
@@ -111,7 +111,7 @@ async function runUnitTests() {
     assert.ok(updatedXml.includes('tempo="132"'));
   });
 
-  record('Issue #123 buildFullSongArrangement separates RH melody and LH chords cleanly', () => {
+  await record('Issue #123 buildFullSongArrangement separates RH melody and LH chords cleanly', () => {
     const { buildFullSongArrangement } = require(path.join(REPO_ROOT, 'midi-hygiene.js'));
     const noisyMix = [
       { midi: 76, time: 0.0, duration: 0.45, velocity: 102 },
@@ -130,7 +130,7 @@ async function runUnitTests() {
     assert.ok(arranged.lhNotes.every((n) => n.midi >= 36 && n.midi < 60));
   });
 
-  record('Issue #41 6-stem bundle resolution & Mute/Solo mix state helpers', () => {
+  await record('Issue #41 6-stem bundle resolution & Mute/Solo mix state helpers', () => {
     const bundle = require(path.join(REPO_ROOT, 'song-bundle.js'));
     assert.deepStrictEqual(bundle.STEM_NAMES, ['piano', 'drums', 'bass', 'vocals', 'guitar', 'other']);
     const defaultMix = bundle.createDefaultStemMix();
@@ -144,7 +144,7 @@ async function runUnitTests() {
     assert.strictEqual(bundle.isStemAudibleInMix('drums', soloVocalsMix), false);
   });
 
-  record('Issue #42 Multi-Instrument Highways & Plug-In External Input', () => {
+  await record('Issue #42 Multi-Instrument Highways & Plug-In External Input', () => {
     const hygiene = require(path.join(REPO_ROOT, 'midi-hygiene.js'));
     const instInput = require(path.join(REPO_ROOT, 'instrument-input.js'));
     assert.strictEqual(instInput.translateGmDrumMidiToHighwayLane(36), 48);
@@ -171,7 +171,7 @@ async function runUnitTests() {
     assert.ok(drumHighway.track2Raw.some((n) => n.midi === 50));
   });
 
-  record('Issue #124 Plug-In Instrument Auto-Routing & Mic/Headphone Bleed Guard', () => {
+  await record('Issue #124 Plug-In Instrument Auto-Routing & Mic/Headphone Bleed Guard', () => {
     const instInput = require(path.join(REPO_ROOT, 'instrument-input.js'));
     assert.ok(instInput.INPUT_SOURCE_MODES.some((m) => m.id === 'vocal-mic'));
     const vocalRec = instInput.getRecommendedHighwayForInputMode('vocal-mic');
@@ -194,7 +194,7 @@ async function runUnitTests() {
     assert.strictEqual(headset.bleedWarning, false);
   });
 
-  record('Issue #125 MusicXML Lyric Extraction, .LRC Parser & Vocal Chart Builder', () => {
+  await record('Issue #125 MusicXML Lyric Extraction, .LRC Parser & Vocal Chart Builder', () => {
     const xmlConv = require(path.join(REPO_ROOT, 'musicxml-converter.js'));
     const spellSing = require(path.join(REPO_ROOT, 'spell-singing.js'));
     const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -226,7 +226,7 @@ async function runUnitTests() {
     assert.strictEqual(chart.notes[0].lyric, 'Hel');
   });
 
-  record('Issue #127 & #128 Octave-Agnostic Vocal Scoring, Paused Guard & Backward Scrub Pruning', () => {
+  await record('Issue #127 & #128 Octave-Agnostic Vocal Scoring, Paused Guard & Backward Scrub Pruning', () => {
     const spellSing = require(path.join(REPO_ROOT, 'spell-singing.js'));
     assert.strictEqual(spellSing.calcVocalPitchDistance(57, 69, { octaveAgnostic: true }).absSemitones, 0);
     assert.strictEqual(spellSing.calcVocalPitchDistance(57, 69, { octaveAgnostic: false }).absSemitones, 12);
@@ -292,7 +292,7 @@ async function runUnitTests() {
     assert.ok(!overlapChart.notes[1].lyric.includes('Second'), 'Note in 100ms overlap must not receive words from both LRC lines');
   });
 
-  record('Issue #136 GM Tom 48/50 mapping & Issue #142 Revelry rowdy mood', () => {
+  await record('Issue #136 GM Tom 48/50 mapping & Issue #142 Revelry rowdy mood', () => {
     const instInput = require(path.join(REPO_ROOT, 'instrument-input.js'));
     const hygiene = require(path.join(REPO_ROOT, 'midi-hygiene.js'));
     const colleges = require(path.join(REPO_ROOT, 'bard-colleges.js'));
@@ -310,7 +310,7 @@ async function runUnitTests() {
     assert.ok(rev.newlyCompletedDrills.some((d) => d.id === 'revelry-crowd'), 'Rowdy crowd mood must complete revelry-crowd drill');
   });
 
-  record('Issue #134 Notation engine dotted rests, transposed key specs & cache invalidation', () => {
+  await record('Issue #134 Notation engine dotted rests, transposed key specs & cache invalidation', () => {
     const notation = require(path.join(REPO_ROOT, 'notation-engine.js'));
     // buildScoreData transposes MusicXML per-measure vfKeySpec and includes transpose in scoreId
     const baseScore = notation.buildScoreData({
@@ -334,7 +334,7 @@ async function runUnitTests() {
     assert.strictEqual(typeof renderer.invalidateMeasure, 'function');
   });
 
-  record('Issue #140 MusicXML volta pass reset, metronome lookup, whole rests, key sig & staff >= 3', () => {
+  await record('Issue #140 MusicXML volta pass reset, metronome lookup, whole rests, key sig & staff >= 3', () => {
     const mxml = require(path.join(REPO_ROOT, 'musicxml-converter.js'));
     const { Midi } = require('@tonejs/midi');
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -394,7 +394,7 @@ async function runUnitTests() {
     assert.ok(Math.abs((m2.endTicks - m2.startTicks) - 1920) <= 2, 'Durationless <rest measure="yes"/> must span a full 4/4 bar');
   });
 
-  record('Issue #141 Song bundle leading-dot path, cleared fields & MIDI hygiene track selection', () => {
+  await record('Issue #141 Song bundle leading-dot path, cleared fields & MIDI hygiene track selection', () => {
     const bundle = require(path.join(REPO_ROOT, 'song-bundle.js'));
     const hygiene = require(path.join(REPO_ROOT, 'midi-hygiene.js'));
     const fs = require('fs');
@@ -439,7 +439,7 @@ async function runUnitTests() {
     assert.strictEqual(hw.chosenPlayableIndices.has(1), false, 'Unselected GM bass track must not be muted when Stem: Bass is chosen');
   });
 
-  record('Issue #196 MusicXML sub-1 BPM tempo is clamped and does not hang conversion', () => {
+  await record('Issue #196 MusicXML sub-1 BPM tempo is clamped and does not hang conversion', () => {
     const mxml = require(path.join(REPO_ROOT, 'musicxml-converter.js'));
     for (const tempo of ['0.4', '0.01', '99999']) {
       const xml = `<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes><direction><sound tempo="${tempo}"/></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
@@ -450,7 +450,7 @@ async function runUnitTests() {
     }
   });
 
-  record('Issue #197 saveBundleRecord preserves sidecar-only fields on partial saves', () => {
+  await record('Issue #197 saveBundleRecord preserves sidecar-only fields on partial saves', () => {
     const bundle = require(path.join(REPO_ROOT, 'song-bundle.js'));
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cok-sidecar-'));
     try {
@@ -483,7 +483,7 @@ async function runUnitTests() {
     }
   });
 
-  record('Issues #231 & #244 Tap-to-Sync timestamp rollover, 1-digit fractions and full undo snapshots', () => {
+  await record('Issues #231 & #244 Tap-to-Sync timestamp rollover, 1-digit fractions and full undo snapshots', () => {
     const ed = require(path.join(REPO_ROOT, 'lyrics-sync-editor.js'));
     assert.strictEqual(ed.formatTapSyncTimestamp(59.996), '[01:00.00]');
     assert.strictEqual(ed.formatTapSyncTimestamp(12.5), '[00:12.50]');
@@ -502,7 +502,7 @@ async function runUnitTests() {
     assert.ok(session.serializeToLrc().includes('[00:20.00] B'), 'undo reverts nudge');
   });
 
-  record('Issue #233 applyLrcOrLinesToNotes does not double-assign words on notes without sequential index', () => {
+  await record('Issue #233 applyLrcOrLinesToNotes does not double-assign words on notes without sequential index', () => {
     const singing = require(path.join(REPO_ROOT, 'spell-singing.js'));
     const mk = (time) => ({ time, endTime: time + 0.3, midi: 60, duration: 0.3 });
     const notes = [mk(0.0), mk(1.0), mk(2.0), mk(3.0)];
@@ -518,7 +518,7 @@ async function runUnitTests() {
     assert.strictEqual(words, 'one two three four', `unexpected assignment: ${words}`);
   });
 
-  record('Issue #232 .txt vocal chart honors offsetSec and large charts do not overflow', () => {
+  await record('Issue #232 .txt vocal chart honors offsetSec and large charts do not overflow', () => {
     const txt = require(path.join(REPO_ROOT, 'txt-vocal-chart.js'));
     const text = ['#TITLE:T', '#BPM:120', '#GAP:0', ': 0 4 60 Hi', ': 8 4 62 There', 'E'].join('\n');
     const parsed = txt.parseTxtVocalChart(text, 'T');
@@ -534,7 +534,7 @@ async function runUnitTests() {
     assert.ok(bigChart.notes.length > 100000);
   });
 
-  record('Issues #204 & #222 Grimoire preview slice preserves midi and recording preview passes entry to getBackingVolume', () => {
+  await record('Issues #204 & #222 Grimoire preview slice preserves midi and recording preview passes entry to getBackingVolume', () => {
     const previewMod = require(path.join(REPO_ROOT, 'grimoire-preview.js'));
     const sliced = previewMod.slicePreviewNotes([
       { time: 0.5, duration: 0.3, midi: 60, foldedMidi: 60, name: 'C4', velocity: 0.7 }
@@ -549,6 +549,8 @@ async function runUnitTests() {
       pause() {}
       removeAttribute() {}
       load() {}
+      addEventListener() {}
+      removeEventListener() {}
     }
     const ctrl = previewMod.createGrimoirePreviewController({
       AudioCtor: FakeAudio,
@@ -560,13 +562,13 @@ async function runUnitTests() {
       }
     });
     const entry = { id: 'test::song', backingAudioPath: '/tmp/fake.wav', loudnessGainDb: -6 };
-    ctrl.startPreview(entry, 'recording').then(() => {
+    return ctrl.startPreview(entry, 'recording').then(() => {
       assert.strictEqual(receivedEntry, entry, 'getBackingVolume must receive the previewed entry');
       ctrl.stopPreview();
     });
   });
 
-  record('Issue #205 Hall of Legends 80% coverage guard blocks 1-note runs on multi-note songs', () => {
+  await record('Issue #205 Hall of Legends 80% coverage guard blocks 1-note runs on multi-note songs', () => {
     const legends = require(path.join(REPO_ROOT, 'hall-of-legends.js'));
     const blocked = legends.isQualifyingLegendRun({
       stageViewMode: 'highway',
@@ -582,7 +584,7 @@ async function runUnitTests() {
     assert.strictEqual(blocked, false, '1-note run on 200-note song must fail 80% coverage check');
   });
 
-  record('Issue #206 Bard Colleges & Campaign parse string spellLevel labels and difficultyIndex', () => {
+  await record('Issue #206 Bard Colleges & Campaign parse string spellLevel labels and difficultyIndex', () => {
     const colleges = require(path.join(REPO_ROOT, 'bard-colleges.js'));
     const campaign = require(path.join(REPO_ROOT, 'bard-campaign.js'));
     const catalog = [
@@ -601,7 +603,7 @@ async function runUnitTests() {
     assert.strictEqual(venueItems[2].songId, 's9', 'Campaign sorted pool must place hardest last');
   });
 
-  record('Issue #249 karaoke-pitch-shift disposes idle PitchShift at 0 st and preserves external source nodes', () => {
+  await record('Issue #249 karaoke-pitch-shift disposes idle PitchShift at 0 st and preserves external source nodes', () => {
     const kps = require(path.join(REPO_ROOT, 'karaoke-pitch-shift.js'));
     let disposedCount = 0;
     let disconnectedExternal = false;
@@ -624,7 +626,7 @@ async function runUnitTests() {
     assert.strictEqual(disconnectedExternal, false, 'dispose() must not disconnect externally owned sourceNode');
   });
 
-  record('Issue #248 Hall of Legends excludes runs that used +25 Chain Boost debug button', () => {
+  await record('Issue #248 Hall of Legends excludes runs that used +25 Chain Boost debug button', () => {
     const legends = require(path.join(REPO_ROOT, 'hall-of-legends.js'));
     const blocked = legends.isQualifyingLegendRun({
       stageViewMode: 'highway',
@@ -641,7 +643,7 @@ async function runUnitTests() {
     assert.strictEqual(blocked, false, 'usedDebugBoost must disqualify run from Hall of Legends');
   });
 
-  record('Issues #221, #225, #226, #230, #234, #235, #236, #237 Highway, Notation & Audio/MIDI fixes', () => {
+  await record('Issues #221, #225, #226, #230, #234, #235, #236, #237 Highway, Notation & Audio/MIDI fixes', () => {
     // #221: expired chord hitTargets clear in getProgress()
     const drills = require(path.join(REPO_ROOT, 'arcane-drills.js'));
     let nowMs = 1000;
@@ -716,7 +718,7 @@ async function runUnitTests() {
     assert.strictEqual(zeroRep.flaggedCount, 0);
   });
 
-  record('Issue #139 OMR XML title override preserves $1/$& tokens safely', () => {
+  await record('Issue #139 OMR XML title override preserves $1/$& tokens safely', () => {
     const omr = require(path.join(REPO_ROOT, 'omr-confidence.js'));
     const xml = '<score-partwise version="3.1"><work><work-title>Old</work-title></work><part id="P1"><measure number="1"></measure></part></score-partwise>';
     const out = omr.applyOmrOverridesToMusicXml(xml, { title: '$100 Bill & $& Song', bpm: 112 });
@@ -724,7 +726,7 @@ async function runUnitTests() {
     assert.ok(out.includes('tempo="112"'), 'BPM override must be injected');
   });
 
-  record('Issues #152-#156 Performance & QA bundles: OMR key shift, Revelry peak mood, YIN precomputedRms & stem readdirSync', () => {
+  await record('Issues #152-#156 Performance & QA bundles: OMR key shift, Revelry peak mood, YIN precomputedRms & stem readdirSync', () => {
     const omr = require(path.join(REPO_ROOT, 'omr-confidence.js'));
     const colleges = require(path.join(REPO_ROOT, 'bard-colleges.js'));
     const instInput = require(path.join(REPO_ROOT, 'instrument-input.js'));
@@ -802,6 +804,60 @@ async function runUnitTests() {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  await record('Milestone 17 (#293, #295, #297, #299, #300): RPG tier null guard, drum/bass/rawDuration hygiene, D minor keySig, monitor bleed & preview error cleanup', async () => {
+    const instInput = require(path.join(REPO_ROOT, 'instrument-input.js'));
+    assert.notStrictEqual(
+      instInput.translateGmDrumMidiToHighwayLane(55),
+      instInput.translateGmDrumMidiToHighwayLane(42),
+      'GM Splash Cymbal 55 must not map to Closed Hi-Hat 42 lane'
+    );
+    const bleed = instInput.assessMicAndBleedGuard([{ label: 'Studio Monitor Output', kind: 'audiooutput' }]);
+    assert.strictEqual(bleed.headphonesDetected, false, 'Studio Monitor must not be treated as headphones');
+
+    const hygiene = require(path.join(REPO_ROOT, 'midi-hygiene.js'));
+    const cleaned = hygiene.cleanPlayableHandNotes([
+      { midi: 60, time: 0, duration: 0.05, rawDuration: 0.02, velocity: 30 },
+      { midi: 64, time: 0, duration: 0.3, rawDuration: 0.3, velocity: 100 }
+    ]);
+    assert.strictEqual(cleaned.notes.length, 1, 'Ghost note with rawDuration < 0.045s must be filtered');
+    assert.strictEqual(cleaned.notes[0].midi, 64);
+
+    const notation = require(path.join(REPO_ROOT, 'notation-engine.js'));
+    const dMinorScore = notation.buildScoreData({
+      fileName: 'DMinor.mid',
+      duration: 4,
+      bpm: 120,
+      ppq: 480,
+      track1Notes: [{ midi: 62, time: 0, duration: 0.5, ticks: 0, durationTicks: 480 }],
+      track2Notes: [],
+      headerKeySignatures: [{ key: 'D minor', scale: 'minor', ticks: 0 }]
+    });
+    assert.strictEqual(dMinorScore.measures[0].vfKeySpec, 'Dm', 'D minor must normalize to Dm, not D minorm');
+
+    const campaign = require(path.join(REPO_ROOT, 'bard-campaign.js'));
+    const colleges = require(path.join(REPO_ROOT, 'bard-colleges.js'));
+    const nullTierCatalog = [
+      { songId: 's1', title: 'One', filePath: '/a/1.mid', difficultyIndex: 1 },
+      { songId: 's-null', title: 'NullFive', filePath: '/a/n.mid', difficultyIndex: null, spellLevel: '5th-Level Spell' }
+    ];
+    const snaps = colleges.getCollegeTrackViewModels({}, nullTierCatalog);
+    const revelry = snaps.find((c) => c.id === 'revelry');
+    assert.ok(revelry.recommendedSongs.some((s) => s.songId === 's-null'), 'null difficultyIndex must fall back to spellLevel 5th-Level Spell');
+    const venueItems = campaign.buildVenueSetlistItems({ id: 'street-corner', songCount: 2 }, nullTierCatalog);
+    assert.strictEqual(venueItems[0].songId, 's1', 'null difficultyIndex with 5th-Level Spell must sort after tier 1');
+
+    const previewMod = require(path.join(REPO_ROOT, 'grimoire-preview.js'));
+    let errMsg = null;
+    const errCtrl = previewMod.createGrimoirePreviewController({
+      AudioCtor: function BadAudio() { throw new Error('Audio init boom'); },
+      pathToFileURL: (p) => `file://${p}`,
+      existsSyncFn: () => true,
+      onError: (msg) => { errMsg = msg; }
+    });
+    await errCtrl.startPreview({ id: 'bad::song', backingAudioPath: '/tmp/fake.wav' }, 'recording');
+    assert.ok(errMsg && errMsg.includes('Audio init boom'), 'startRecordingPreview error must invoke onError');
   });
 
   return results;
@@ -1703,6 +1759,35 @@ app.whenReady().then(async () => {
         errorHidesBgPill &&
         highwayOffVocalsExitsKaraoke &&
         previewSyncsTiming
+      );
+
+      // Milestone 17 (#274): Bar 2 metronome toggle defaults OFF and stays synced with Settings checkbox
+      const metroBtn = document.getElementById('btn-metronome-toggle');
+      const metroCheckbox = document.getElementById('toggle-metronome-click');
+      const metroDefaultOff = Boolean(
+        metroBtn &&
+        metroBtn.getAttribute('aria-pressed') === 'false' &&
+        playbackState.metronomeClickEnabled === false &&
+        (!metroCheckbox || metroCheckbox.checked === false)
+      );
+      if (metroBtn) metroBtn.click();
+      const metroToggledOn = Boolean(
+        metroBtn &&
+        metroBtn.getAttribute('aria-pressed') === 'true' &&
+        playbackState.metronomeClickEnabled === true &&
+        (!metroCheckbox || metroCheckbox.checked === true)
+      );
+      if (metroBtn) metroBtn.click();
+      const metroToggledOff = Boolean(
+        metroBtn &&
+        metroBtn.getAttribute('aria-pressed') === 'false' &&
+        playbackState.metronomeClickEnabled === false &&
+        (!metroCheckbox || metroCheckbox.checked === false)
+      );
+      checks.milestone17EngineMetronomeRpg = Boolean(
+        metroDefaultOff &&
+        metroToggledOn &&
+        metroToggledOff
       );
 
       return checks;

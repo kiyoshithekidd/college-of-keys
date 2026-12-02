@@ -68,6 +68,21 @@ def sanitize_filename(name: str) -> str:
     return cleaned[:90] or "Arcane_YouTube_Spell"
 
 
+def _normalize_estimated_bpm(raw_bpm, default_bpm: int = 120) -> int:
+    """Octave-fold extreme BPM estimates into a natural musical tempo range [55, 165]."""
+    try:
+        bpm = float(raw_bpm)
+    except (TypeError, ValueError):
+        return default_bpm
+    if not math.isfinite(bpm) or bpm <= 0.0:
+        return default_bpm
+    while bpm < 55.0:
+        bpm *= 2.0
+    while bpm > 165.0:
+        bpm /= 2.0
+    return max(55, min(200, int(round(bpm))))
+
+
 # ============================================================================
 # PURE-PYTHON STANDARD MIDI FILE (.mid) WRITER (Zero External Dependencies)
 # ============================================================================
@@ -519,8 +534,7 @@ def try_basic_pitch_transcription(
         detected_bpm = 120
         try:
             est = float(midi_data.estimate_tempo())
-            if 55.0 <= est <= 200.0:
-                detected_bpm = int(round(est))
+            detected_bpm = _normalize_estimated_bpm(est)
         except Exception:
             detected_bpm = 120
 
@@ -653,8 +667,7 @@ def try_transkun_transcription(
         detected_bpm = 120
         try:
             est = float(midi_data.estimate_tempo())
-            if 55.0 <= est <= 200.0:
-                detected_bpm = int(round(est))
+            detected_bpm = _normalize_estimated_bpm(est)
         except Exception:
             detected_bpm = 120
 
@@ -1205,8 +1218,7 @@ def extract_harmony_chords_from_stems(other_wav: Path, bass_wav: Path = None):
             tempo_est = float(tempo_est[0]) if len(tempo_est) > 0 else 120.0
         else:
             tempo_est = float(tempo_est)
-        if 55.0 <= tempo_est <= 200.0:
-            detected_bpm = int(round(tempo_est))
+        detected_bpm = _normalize_estimated_bpm(tempo_est)
     except Exception:
         detected_bpm = 120
 
@@ -1577,11 +1589,7 @@ def extract_notes_from_wav_dsp(
             iois.sort()
             median_ioi = iois[len(iois) // 2]
             raw_bpm = 60.0 / median_ioi
-            while raw_bpm < 70.0:
-                raw_bpm *= 2.0
-            while raw_bpm > 170.0:
-                raw_bpm /= 2.0
-            estimated_bpm = max(55, min(200, int(round(raw_bpm))))
+            estimated_bpm = _normalize_estimated_bpm(raw_bpm)
 
     return extracted_notes, estimated_bpm
 
