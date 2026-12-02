@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 title College of Keys - Python ML Environment Setup
 cd /d "%~dp0"
 
@@ -29,20 +29,20 @@ if exist "%~dp0.venv\Scripts\python.exe" (
         set "BASE_PYTHON=%LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe"
     ) else (
         where python >nul 2>nul
-        if %ERRORLEVEL% EQU 0 (
+        if !ERRORLEVEL! EQU 0 (
             set "BASE_PYTHON=python"
         )
     )
-    if "%BASE_PYTHON%"=="" (
+    if "!BASE_PYTHON!"=="" (
         echo [ERROR] Python 3 was not found on this machine.
         echo Please install Python 3.12 (recommended) and re-run setup_ml_env.bat.
         pause
         exit /b 1
     )
     echo [0/4] Creating isolated virtual environment at "%~dp0.venv" ...
-    "%BASE_PYTHON%" -m venv "%~dp0.venv"
+    "!BASE_PYTHON!" -m venv "%~dp0.venv"
     if errorlevel 1 (
-        echo [ERROR] Failed to create .venv using "%BASE_PYTHON%".
+        echo [ERROR] Failed to create .venv using "!BASE_PYTHON!".
         pause
         exit /b 1
     )
@@ -55,7 +55,7 @@ echo.
 
 echo [2/4] Installing core audio & YouTube extraction dependencies...
 "%PYTHON_EXE%" -m pip install --upgrade pip
-"%PYTHON_EXE%" -m pip install yt-dlp>=2024.8.6 numpy>=1.26.0 imageio-ffmpeg>=0.5.1 scipy>=1.13.0 librosa>=0.10.2 resampy>=0.4.3 "pretty_midi>=0.2.10" "setuptools<81" mir-eval>=0.7 onnxruntime>=1.19.0
+"%PYTHON_EXE%" -m pip install "yt-dlp>=2024.8.6" "numpy>=1.26.0" "imageio-ffmpeg>=0.5.1" "scipy>=1.13.0" "librosa>=0.10.2" "resampy>=0.4.3" "pretty_midi>=0.2.10" "setuptools<81" "mir-eval>=0.7" "onnxruntime>=1.19.0"
 if errorlevel 1 (
     echo [ERROR] Core dependency installation failed. Check your Python version (3.12 recommended) and internet connection.
     pause
@@ -64,7 +64,7 @@ if errorlevel 1 (
 echo.
 
 echo [2b/4] Installing optional OMR sheet-reading dependencies (homr, pypdfium2, Pillow)...
-"%PYTHON_EXE%" -m pip install homr>=0.7.1 pypdfium2>=5.0.0 Pillow>=10.0.0
+"%PYTHON_EXE%" -m pip install "homr>=0.7.1" "pypdfium2>=5.0.0" "Pillow>=10.0.0"
 if errorlevel 1 (
     echo       -> Optional OMR packages (homr) did not install; YouTube & audio transcription will still work.
 )

@@ -930,8 +930,11 @@ function createSpellbookUI(ctx) {
       if (hasAudio) {
         const off = clampAudioOffsetSec(entry.audioOffsetSec || 0);
         const offBadge = Math.abs(off) >= 0.005 ? ` (${off >= 0 ? '+' : ''}${off.toFixed(2)}s)` : '';
+        const audioLabel = entry.backingAudioPath
+          ? path.basename(entry.backingAudioPath)
+          : 'Separated Stems';
         spellbookBundleAudioChip.textContent = `\uD83C\uDFB5 Audio${offBadge}`;
-        spellbookBundleAudioChip.title = `Backing audio: ${path.basename(entry.backingAudioPath)}${offBadge ? ` \u2022 Offset ${offBadge.trim()}` : ''}`;
+        spellbookBundleAudioChip.title = `Backing audio: ${audioLabel}${offBadge ? ` \u2022 Offset ${offBadge.trim()}` : ''}`;
       } else {
         spellbookBundleAudioChip.textContent = '\uD83D\uDD07 No Audio';
         spellbookBundleAudioChip.title = 'No paired backing audio attached yet';

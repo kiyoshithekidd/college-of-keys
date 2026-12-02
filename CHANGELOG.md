@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.16.1] - 2026-12-02
+
+### Fixed
+- **Windows ML Setup Script (`#282`):** Added `setlocal EnableDelayedExpansion` (switching `%BASE_PYTHON%`/`%ERRORLEVEL%` to `!BASE_PYTHON!`/`!ERRORLEVEL!` inside parenthesized blocks) and quoted all `>=` pip version specifiers in `python_ml/setup_ml_env.bat` so fresh Windows installs succeed without creating garbage `=2024.8.6` redirect files.
+- **Safe Transcription Rollback (`#283`):** Tracked `created_backing_path` separately from pre-existing local audio sources in `python_ml/transcribe_quest.py` so rollback never deletes the user's original local audio file in `Imports/`, and recorded `created_stems_dir` prior to 6-stem separation so mid-separation failures/cancellations clean up partial `*_stems/` folders.
+- **Mel-Band RoFormer & Pre-CREPE De-Reverb (`#284`):** Added `stems_dir.mkdir(parents=True, exist_ok=True)` in `try_separate_vocals_roformer()` to prevent `FileNotFoundError`, preferred `vocals_lead` as the de-reverb input, and avoided assigning `_vocals_for_pitch` when de-reverb is a no-op so harmony vocals never shadow `vocals_lead`.
+- **Lyrics File Overwrite, Warnings, Language & Atomic MIDI Staging (`#273`, `#285`):** Emitted clear `[QUEST_STATUS]` warnings when `--lyrics-file` cannot run `stable-ts` forced alignment, allowed explicit `--lyrics-file` to overwrite stale `.lrc` files, propagated `--lyrics-lang` into Tier 2 YouTube subtitles and Tier 3 `faster-whisper`, and staged `.mid` output in `tmp_dir` until `.lrc` and `.bundle.json` are written so Electron's watcher loads complete songs.
+- **Grimoire Hydration, Overwrites, Duplicate `songId` & Stem-Only Spellbook (`#286`):** Guarded `null` `backingAudioPath` in `modules/spellbook-ui.js`, persisted `stems`/`sidecarPath` in `persistGrimoireIndex()`, synced `stems`/`loudnessGainDb` on `sameDiskFile`, fingerprinted file mtimes/sizes in `scanWatchedDirectories()` to catch in-place overwrites, included `.lrc`/`.bundle.json` in delete cleanup, prevented `saveBundleRecord()` from stealing live duplicate-`songId` bundles, cleared stems on explicit Clear Audio, and captured `--audio-only` `loudnessGainDb`.
+- **Multi-Page OMR Stitching & Error Diagnostics (`#287`):** Padded missing/short parts with whole-measure rests in `stitch_musicxml_pages()` (`python_ml/omr_import.py`) to keep multi-part alignment intact across pages, and surfaced actual `[OMR_STATUS]` error messages / `stderr` in `renderer.js` instead of the initial placeholder status text.
+
+---
+
 ## [1.16.0] - 2026-12-02
 
 ### Fixed

@@ -315,3 +315,40 @@ test('Issue #278: back-to-back LRC lines switch without 350ms lag and UltraStar 
   assert.equal(txtChart.phrases[0].text, 'Hello world');
 });
 
+test('Issue #286: saveBundleRecord preserves duplicate songId copies on disk and clears stems on audioUnlinked', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cok-m15-bundle-'));
+  try {
+    const storePath = path.join(tmpDir, 'grimoire_bundles.json');
+    const midA = path.join(tmpDir, 'CopyA.mid');
+    const midB = path.join(tmpDir, 'CopyB.mid');
+    fs.writeFileSync(midA, 'MThd-same');
+    fs.writeFileSync(midB, 'MThd-same');
+
+    saveBundleRecord({
+      storePath,
+      projectRoot: tmpDir,
+      record: { songId: 'dup-sha1', notesPath: midA, title: 'Song A', stems: { vocals: path.join(tmpDir, 'v.wav') } }
+    });
+    saveBundleRecord({
+      storePath,
+      projectRoot: tmpDir,
+      record: { songId: 'dup-sha1', notesPath: midB, title: 'Song B' }
+    });
+    const store = loadBundlesStore(storePath);
+    assert.equal(Object.keys(store.bundles).length, 2, 'Two existing files with same songId must keep separate bundle records');
+
+    // Explicit Clear Audio on Song A clears stems and preserves audioUnlinked: true
+    saveBundleRecord({
+      storePath,
+      projectRoot: tmpDir,
+      record: { songId: 'dup-sha1', notesPath: midA, backingAudioPath: null, audioUnlinked: true }
+    });
+    const storeAfterClear = loadBundlesStore(storePath);
+    const entryA = Object.values(storeAfterClear.bundles).find((b) => b.notesPath === 'CopyA.mid');
+    assert.equal(entryA.stems, null);
+    assert.equal(entryA.audioUnlinked, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
