@@ -486,7 +486,26 @@ function applyLrcOrLinesToNotes(monoNotes, lines) {
 
       // If word-level timestamps exist, map each word to its closest note onset
       if (Array.isArray(line.words) && line.words.length > 0) {
-        for (const w of line.words) {
+        // #271: Sanitize out-of-order LRCLIB word timestamps monotonically within the line
+        let prevWordStart = Number.isFinite(line.time) ? line.time : 0;
+        for (let wi = 0; wi < line.words.length; wi++) {
+          const w = line.words[wi];
+          if (!Number.isFinite(w.startTime)) {
+            w.startTime = wi === 0 ? prevWordStart : prevWordStart + 0.08;
+          } else if (w.startTime < prevWordStart) {
+            const maxAllowed = Number.isFinite(endSec) ? Math.max(prevWordStart, endSec - 0.12) : prevWordStart + 0.08;
+            w.startTime = Math.min(maxAllowed, prevWordStart + 0.08);
+          }
+          if (!Number.isFinite(w.endTime) || w.endTime < w.startTime + 0.08) {
+            w.endTime = w.startTime + 0.16;
+          }
+          prevWordStart = w.startTime;
+        }
+
+        const synthesizedForLine = [];
+        for (let wi = 0; wi < line.words.length; wi++) {
+          const w = line.words[wi];
+          const nextW = line.words[wi + 1];
           let bestNote = null;
           let bestDist = 0.28;
           for (const n of monoNotes) {
@@ -500,7 +519,44 @@ function applyLrcOrLinesToNotes(monoNotes, lines) {
             bestNote.lyric = w.text;
             bestNote.syllabic = 'single';
             assignedNotes.add(bestNote);
+          } else {
+            // #271: Synthesize a guide vocal bar so every sung word has a visible pitch bar + label
+            let nearestMidi = 60;
+            let nearestDist = Infinity;
+            for (const n of monoNotes) {
+              const d = Math.abs(n.time - w.startTime);
+              if (d < nearestDist) {
+                nearestDist = d;
+                nearestMidi = n.midi;
+              }
+            }
+            const nextBoundary = nextW
+              ? Math.max(w.startTime + 0.12, nextW.startTime - 0.02)
+              : Number.isFinite(endSec)
+                ? Math.min(w.startTime + 0.6, Math.max(w.startTime + 0.14, endSec - 0.03))
+                : w.startTime + 0.35;
+            const rawEnd = Number.isFinite(w.endTime) ? w.endTime : nextBoundary;
+            const clampedEnd = Math.max(w.startTime + 0.12, Math.min(nextBoundary, rawEnd));
+            synthesizedForLine.push({
+              midi: nearestMidi,
+              time: w.startTime,
+              endTime: clampedEnd,
+              duration: clampedEnd - w.startTime,
+              velocity: 0.72,
+              hand: 1,
+              foldedName: vocalMidiToNoteName(nearestMidi),
+              lyric: w.text,
+              syllabic: 'single',
+              isGuideSynthesized: true
+            });
           }
+        }
+        if (synthesizedForLine.length > 0) {
+          monoNotes.push(...synthesizedForLine);
+          monoNotes.sort((a, b) => a.time - b.time);
+          monoNotes.forEach((n, idx) => {
+            n.index = idx;
+          });
         }
         continue;
       }
@@ -675,14 +731,23 @@ function createVocalSessionScorer(vocalChart, options = {}) {
     const notes = chart.notes || [];
     for (let i = 0; i < notes.length; i++) {
       const n = notes[i];
-      const endMargin = n.slideToNext ? 0 : 0.06;
-      const startMargin = i > 0 && notes[i - 1].slideToNext ? 0 : 0.06;
+      const prev = i > 0 ? notes[i - 1] : null;
+      const next = i + 1 < notes.length ? notes[i + 1] : null;
+      let endMargin = n.slideToNext ? 0 : 0.06;
+      if (!n.slideToNext && next) {
+        const gapToNext = next.time - n.endTime;
+        endMargin = Math.max(0, Math.min(endMargin, gapToNext - 0.005));
+      }
+      let startMargin = prev && prev.slideToNext ? 0 : 0.06;
+      if (prev && !prev.slideToNext) {
+        const gapFromPrev = n.time - prev.endTime;
+        startMargin = Math.max(0, Math.min(startMargin, Math.max(0, gapFromPrev * 0.5)));
+      }
       if (songTime >= n.time - startMargin && songTime <= n.endTime + endMargin) {
         return n;
       }
       // Issue #160: Smoothly interpolate pitch target across legato slide ribbons
       if (n.slideToNext && i + 1 < notes.length) {
-        const next = notes[i + 1];
         if (songTime > n.endTime && songTime < next.time) {
           const frac = Math.max(0, Math.min(1, (songTime - n.endTime) / Math.max(0.01, next.time - n.endTime)));
           return {
@@ -701,10 +766,14 @@ function createVocalSessionScorer(vocalChart, options = {}) {
     if (phrases.length === 0) return { currentIdx: -1, nextIdx: -1 };
     for (let i = 0; i < phrases.length; i++) {
       const p = phrases[i];
-      if (songTime <= p.endTime + 0.35) {
+      const nextPhrase = i + 1 < phrases.length ? phrases[i + 1] : null;
+      const lingerEnd = nextPhrase
+        ? Math.min(p.endTime + 0.35, Math.max(p.endTime, nextPhrase.startTime - 0.02))
+        : p.endTime + 0.35;
+      if (songTime <= lingerEnd) {
         return {
           currentIdx: i,
-          nextIdx: i + 1 < phrases.length ? i + 1 : -1
+          nextIdx: nextPhrase ? i + 1 : -1
         };
       }
     }
@@ -947,10 +1016,47 @@ function createVocalSessionScorer(vocalChart, options = {}) {
     };
   }
 
+  function resetFromTime(songTime) {
+    const t = Math.max(0, Number(songTime) || 0);
+    while (state.pitchTrail.length > 0 && state.pitchTrail[state.pitchTrail.length - 1].time >= t) {
+      state.pitchTrail.pop();
+    }
+    while (
+      state.recentInTuneSamples.length > 0 &&
+      state.recentInTuneSamples[state.recentInTuneSamples.length - 1].time >= t
+    ) {
+      state.recentInTuneSamples.pop();
+    }
+    if (state.lastInTuneTime >= t) {
+      state.lastInTuneTime = -999;
+    }
+    state.activePitch = null;
+    state.vocalCombo = 0;
+    for (const p of chart.phrases || []) {
+      if (p.endTime >= t) {
+        state.ratedPhraseIndices.delete(p.index);
+      }
+    }
+    if (state.lastPhraseRating) {
+      const ratedPhrase = (chart.phrases || []).find((p) => p.index === state.lastPhraseRating.phraseIndex);
+      if (!ratedPhrase || ratedPhrase.endTime >= t) {
+        state.lastPhraseRating = null;
+      }
+    }
+    for (const n of chart.notes || []) {
+      if (n.endTime >= t) {
+        n.hitFrames = 0;
+        n.totalFrames = 0;
+        n.fillRatio = 0;
+      }
+    }
+  }
+
   return {
     chart,
     state,
     reset,
+    resetFromTime,
     setKeyShiftSemitones,
     findTargetNoteAtTime,
     getActivePhraseIndices,
@@ -989,7 +1095,13 @@ function renderSpellSingingStage(ctx, width, height, {
   const playheadX = Math.round(width * 0.28);
 
   // 2. Dynamic Phrase Auto-Zoom (frame active/upcoming phrase pitch range)
-  const activePhrase = phrases.find((p) => currentTime <= p.endTime + 0.5) || phrases[phrases.length - 1] || null;
+  const activePhrase = phrases.find((p, i) => {
+    const nextPhrase = i + 1 < phrases.length ? phrases[i + 1] : null;
+    const zoomEnd = nextPhrase
+      ? Math.min(p.endTime + 0.5, Math.max(p.endTime, nextPhrase.startTime - 0.02))
+      : p.endTime + 0.5;
+    return currentTime <= zoomEnd;
+  }) || phrases[phrases.length - 1] || null;
   let minMidi = (activePhrase ? activePhrase.minMidi : 58) + keyShift - 3;
   let maxMidi = (activePhrase ? activePhrase.maxMidi : 72) + keyShift + 3;
   if (maxMidi - minMidi < 14) {

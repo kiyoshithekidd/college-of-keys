@@ -1209,6 +1209,14 @@ function getBackingAudioVolumeFromSlider(targetSong = currentSong) {
  * Apply target loudness-normalized volume to an HTMLAudioElement, routing through a
  * lightweight Web Audio GainNode when positive LUFS makeup gain exceeds 1.0 (#230).
  */
+function disposeAudioElementLoudnessNodes(el) {
+  if (!el) return;
+  try { el._loudnessGainNode?.disconnect(); } catch {}
+  try { el._loudnessSourceNode?.disconnect(); } catch {}
+  el._loudnessGainNode = null;
+  el._loudnessSourceNode = null;
+}
+
 function applyBackingAudioVolumeWithGain(el, targetSong = currentSong) {
   if (!el) return;
   const db = Number(masterVolumeSlider?.value ?? -2);
@@ -1232,6 +1240,7 @@ function applyBackingAudioVolumeWithGain(el, targetSong = currentSong) {
         const gainNode = ctx.createGain();
         src.connect(gainNode);
         gainNode.connect(ctx.destination);
+        el._loudnessSourceNode = src;
         el._loudnessGainNode = gainNode;
       }
     } catch {
@@ -1518,6 +1527,7 @@ function loadTxtVocalChartFromBuffer(arrayBuffer, fileName = 'Vocal Chart.txt', 
   if (currentSong?.backingAudioEl) {
     try {
       currentSong.backingAudioEl._disposed = true;
+      disposeAudioElementLoudnessNodes(currentSong.backingAudioEl);
       currentSong.backingAudioEl.pause();
       currentSong.backingAudioEl.removeAttribute('src');
       currentSong.backingAudioEl.load();
@@ -1536,6 +1546,7 @@ function loadTxtVocalChartFromBuffer(arrayBuffer, fileName = 'Vocal Chart.txt', 
       if (!stEl) continue;
       try {
         stEl._disposed = true;
+        disposeAudioElementLoudnessNodes(stEl);
         stEl.pause();
         stEl.removeAttribute('src');
         stEl.load();
@@ -1566,7 +1577,7 @@ function loadTxtVocalChartFromBuffer(arrayBuffer, fileName = 'Vocal Chart.txt', 
   if (backingAudioPath && fs.existsSync(backingAudioPath)) {
     backingAudioEl = new Audio(pathToFileURL(backingAudioPath).href);
     backingAudioEl.preload = 'auto';
-    backingAudioEl.volume = getBackingAudioVolumeFromSlider();
+    applyBackingAudioVolumeWithGain(backingAudioEl, { loudnessGainDb: bundle.loudnessGainDb || 0 });
   }
 
   const vocalChart = buildVocalChartFromTxt(parsed, { voice: 'P1', offsetSec: bundle.lyricsOffsetSec || 0 });
@@ -1760,6 +1771,7 @@ function parseMidiBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath 
   if (currentSong?.backingAudioEl) {
     try {
       currentSong.backingAudioEl._disposed = true;
+      disposeAudioElementLoudnessNodes(currentSong.backingAudioEl);
       currentSong.backingAudioEl.pause();
       currentSong.backingAudioEl.removeAttribute('src');
       currentSong.backingAudioEl.load();
@@ -1788,6 +1800,7 @@ function parseMidiBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath 
       if (!stEl) continue;
       try {
         stEl._disposed = true;
+        disposeAudioElementLoudnessNodes(stEl);
         stEl.pause();
         stEl.removeAttribute('src');
         stEl.load();
@@ -1822,7 +1835,7 @@ function parseMidiBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath 
       el.preload = 'auto';
       el.preservesPitch = true;
       el.webkitPreservesPitch = true;
-      el.volume = getBackingAudioVolumeFromSlider();
+      applyBackingAudioVolumeWithGain(el, { loudnessGainDb: bundle.loudnessGainDb || 0 });
       el.addEventListener('error', () => {
         if (el._disposed) return;
         showGrimoireToast(`Could not load backing audio "${path.basename(backingAudioPath)}".`, 'warning');
@@ -1840,7 +1853,6 @@ function parseMidiBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath 
   const lyricsOffsetSec = clampLyricsOffsetSec(bundle.lyricsOffsetSec ?? 0);
   const stemAudioEls = {};
   if (stems) {
-    const initialVol = getBackingAudioVolumeFromSlider();
     for (const stemName of [...STEM_NAMES, ...OPTIONAL_VOCAL_SUBSTEMS]) {
       const stemPath = stems[stemName];
       if (!stemPath || !fs.existsSync(stemPath)) continue;
@@ -1849,7 +1861,7 @@ function parseMidiBuffer(arrayBuffer, fileName = 'Untitled Spell.mid', filePath 
         stEl.preload = 'auto';
         stEl.preservesPitch = true;
         stEl.webkitPreservesPitch = true;
-        stEl.volume = initialVol;
+        applyBackingAudioVolumeWithGain(stEl, { loudnessGainDb: bundle.loudnessGainDb || 0 });
         const isVocalSub = OPTIONAL_VOCAL_SUBSTEMS.includes(stemName);
         stEl.muted = isVocalSub
           ? !isStemAudibleInMix('vocals', stemMix, playbackState.backingBandEnabled)
@@ -3727,7 +3739,7 @@ function setStrikeStatusBadge(mode, text) {
  * - 100ms chordGracePeriod roll window (rolling a chord within 100ms registers as a clean collective hit)
  */
 function evaluateStrikeZoneInput(midi) {
-  if (!currentSong || !playbackState.isPlaying) return false;
+  if (!currentSong || !playbackState.isPlaying || stageViewMode === 'karaoke') return false;
 
   let group = getNextUnsatisfiedStrikeGroup();
   if (!group) return false;
@@ -4158,7 +4170,8 @@ function resetPlaybackToStart() {
 }
 
 async function startPlayback() {
-  if (!currentSong || isAnyModalOpen() || isTavernMenuVisible) return;
+  const modalBlocksPlayback = isAnyModalOpen() && !isTapSyncTabActive();
+  if (!currentSong || modalBlocksPlayback || isTavernMenuVisible) return;
   if (arcaneDrillsUI && arcaneDrillsUI.isActive()) {
     arcaneDrillsUI.closeDrills();
   }
@@ -4167,7 +4180,7 @@ async function startPlayback() {
   stopGrimoirePreview();
   await ensureAudioReady();
 
-  if (!currentSong || currentSong !== targetSong || isAnyModalOpen() || isTavernMenuVisible) {
+  if (!currentSong || currentSong !== targetSong || (isAnyModalOpen() && !isTapSyncTabActive()) || isTavernMenuVisible) {
     return;
   }
 
@@ -4677,6 +4690,9 @@ function setSongTransposeSemitones(nextSemitones) {
     clamped !== 0
   );
   assignSongTracksAndDifficulty(currentSong.selectedTrackMode || 'auto-piano');
+  if (spellSingingState?.vocalChart && typeof ensureVocalChartForCurrentSong === 'function') {
+    ensureVocalChartForCurrentSong({ forceRebuild: true });
+  }
   persistCurrentSongCalibration();
   updateCapoControlsUI();
   updateChordBannerHUD(playbackState.currentTime);
@@ -4766,7 +4782,7 @@ const audioEngineModule = createAudioEngineModule({
   Tone, playbackState, grimoireSpells,
   computeVocalMixMatrixGains, isStemAudibleInMix, createKaraokePitchShiftBus,
   renderGrimoireSidebar: () => renderGrimoireSidebar(),
-  getBackingAudioVolumeFromSlider, showGrimoireToast,
+  getBackingAudioVolumeFromSlider, applyBackingAudioVolumeWithGain, showGrimoireToast,
   get currentSong() { return currentSong; },
   set currentSong(v) { currentSong = v; },
   get stageViewMode() { return stageViewMode; },
@@ -4820,6 +4836,13 @@ function processSongAudioTriggers(prevTime, newTime) {
   const speed = playbackState.playbackSpeed;
   const midiOutActive = Boolean(midiOutputController && midiOutputController.isOutputActive());
   const muteLocalPiano = Boolean(midiOutputController && midiOutputController.shouldMuteLocal());
+  const hasAudioStemOrBacking = Boolean(
+    currentSong.backingAudioEl ||
+    (currentSong.stemAudioEls && Object.keys(currentSong.stemAudioEls).length > 0)
+  );
+  const karaokeShift = stageViewMode === 'karaoke' && !hasAudioStemOrBacking
+    ? clampKaraokeKeyShift(currentSong.karaokeKeyShiftSemitones || 0)
+    : 0;
 
   if (shouldAutoPlayHand(1) && (inst || midiOutActive)) {
     const notes = currentSong.track1Notes;
@@ -4829,15 +4852,17 @@ function processSongAudioTriggers(prevTime, newTime) {
       if (!n.autoTriggered && n.time >= prevTime) {
         n.autoTriggered = true;
         n.satisfied = true;
-        const vel = getVoicedVelocity(n.midi, n.velocity);
+        const shiftedMidi = karaokeShift !== 0 ? Math.max(0, Math.min(127, n.midi + karaokeShift)) : n.midi;
+        const noteName = karaokeShift !== 0 ? midiToNoteName(shiftedMidi) : n.foldedName;
+        const vel = getVoicedVelocity(shiftedMidi, n.velocity);
         const dur = Math.max(0.06, n.duration / speed);
         if (!muteLocalPiano && inst) {
-          inst.triggerAttackRelease(n.foldedName, dur, Tone.now(), vel);
+          inst.triggerAttackRelease(noteName, dur, Tone.now(), vel);
         }
         if (midiOutActive) {
-          midiOutputController.sendNoteWithDuration(n.midi, dur, vel);
+          midiOutputController.sendNoteWithDuration(shiftedMidi, dur, vel);
         }
-        spawnKeyParticleBurst(n.midi, 'gold', 8, false);
+        spawnKeyParticleBurst(shiftedMidi, 'gold', 8, false);
       }
     }
   }
@@ -4850,15 +4875,17 @@ function processSongAudioTriggers(prevTime, newTime) {
       if (!n.autoTriggered && n.time >= prevTime) {
         n.autoTriggered = true;
         n.satisfied = true;
-        const vel = getVoicedVelocity(n.midi, n.velocity) * 0.85;
+        const shiftedMidi = karaokeShift !== 0 ? Math.max(0, Math.min(127, n.midi + karaokeShift)) : n.midi;
+        const noteName = karaokeShift !== 0 ? midiToNoteName(shiftedMidi) : n.foldedName;
+        const vel = getVoicedVelocity(shiftedMidi, n.velocity) * 0.85;
         const dur = Math.max(0.06, n.duration / speed);
         if (!muteLocalPiano && inst) {
-          inst.triggerAttackRelease(n.foldedName, dur, Tone.now(), vel);
+          inst.triggerAttackRelease(noteName, dur, Tone.now(), vel);
         }
         if (midiOutActive) {
-          midiOutputController.sendNoteWithDuration(n.midi, dur, vel);
+          midiOutputController.sendNoteWithDuration(shiftedMidi, dur, vel);
         }
-        spawnKeyParticleBurst(n.midi, 'blue', 8, false);
+        spawnKeyParticleBurst(shiftedMidi, 'blue', 8, false);
       }
     }
   }
@@ -4870,9 +4897,11 @@ function processSongAudioTriggers(prevTime, newTime) {
       if (n.time > newTime) break;
       if (!n.autoTriggered && n.time >= prevTime) {
         n.autoTriggered = true;
-        const vel = getVoicedVelocity(n.midi, n.velocity) * 0.65;
+        const shiftedMidi = karaokeShift !== 0 ? Math.max(0, Math.min(127, n.midi + karaokeShift)) : n.midi;
+        const noteName = karaokeShift !== 0 ? midiToNoteName(shiftedMidi) : n.foldedName;
+        const vel = getVoicedVelocity(shiftedMidi, n.velocity) * 0.65;
         const dur = Math.max(0.06, n.duration / speed);
-        backingBandSynth.triggerAttackRelease(n.foldedName, dur, Tone.now(), vel);
+        backingBandSynth.triggerAttackRelease(noteName, dur, Tone.now(), vel);
       }
     }
   }
@@ -5145,6 +5174,9 @@ function handleRehearsalLoopWrap() {
   playbackState.waitStartedAtMs = null;
   playbackState.activeStrikeGroup = null;
   resetSongProgressFlags(jumpTime);
+  if (spellSingingState?.scorer && typeof spellSingingState.scorer.resetFromTime === 'function') {
+    spellSingingState.scorer.resetFromTime(jumpTime);
+  }
 
   seekBackingAudioToSongTime(jumpTime);
   syncBackingAudioElement(jumpTime);
@@ -6709,6 +6741,7 @@ function unloadCurrentSongToEmptyState() {
   if (currentSong?.backingAudioEl) {
     try {
       currentSong.backingAudioEl._disposed = true;
+      disposeAudioElementLoudnessNodes(currentSong.backingAudioEl);
       currentSong.backingAudioEl.pause();
       currentSong.backingAudioEl.removeAttribute('src');
       currentSong.backingAudioEl.load();
@@ -6737,6 +6770,7 @@ function unloadCurrentSongToEmptyState() {
       if (!stEl) continue;
       try {
         stEl._disposed = true;
+        disposeAudioElementLoudnessNodes(stEl);
         stEl.pause();
         stEl.removeAttribute('src');
         stEl.load();
@@ -7442,9 +7476,16 @@ function ensureVocalChartForCurrentSong({ forceRebuild = false } = {}) {
 
   // Gather vocal notes from dedicated vocal track or top melody track
   let vocalNotes = [];
+  const capoShift = Number(currentSong.transposeSemitones) || 0;
   if (Array.isArray(currentSong.rawTracks) && currentSong.rawTracks.length > 0) {
     const mapped = mapInstrumentHighwayNotes(currentSong.rawTracks, 'vocals', currentSong.duration || 1);
     vocalNotes = [...(mapped.track1Raw || []), ...(mapped.track2Raw || [])];
+    if (capoShift !== 0) {
+      vocalNotes = vocalNotes.map((n) => ({
+        ...n,
+        midi: Math.max(0, Math.min(127, n.midi + capoShift))
+      }));
+    }
   }
   if (vocalNotes.length === 0) {
     vocalNotes = [...(currentSong.track1Notes || [])];
@@ -7926,8 +7967,9 @@ function processAudioInstrumentFrame(floatBuffer, sampleRate = 44100) {
       0,
       (playbackState.currentTime || 0) - ((playbackState.inputLatencyOffsetMs || 0) / 1000)
     );
+    const vocalInput = detected || (rms > 0 ? { midiFloat: null, rms } : null);
     const vocalEval = spellSingingState.scorer
-      ? spellSingingState.scorer.recordFrame(compensatedTime, detected, {
+      ? spellSingingState.scorer.recordFrame(compensatedTime, vocalInput, {
           scoringActive: Boolean(playbackState.isPlaying)
         })
       : null;
@@ -9082,7 +9124,7 @@ window.addEventListener('keydown', (e) => {
     }
   }
   // Close open popovers and modals on Escape (Issue #33, #76, #77, #129)
-  if (e.code === 'Space' && isTapSyncTabActive()) {
+  if (e.code === 'Space' && !e.repeat && isTapSyncTabActive()) {
     e.preventDefault();
     if (activeTapSyncSession) {
       activeTapSyncSession.tapCurrentLine(playbackState.currentTime || 0);
@@ -9534,7 +9576,13 @@ function syncPracticeTimingModeUI() {
  * Shared by the Wait Mode button and Karaoke entry/exit (#202).
  */
 function setWaitModeEnabled(enabled) {
-  playbackState.waitMode = Boolean(enabled);
+  let nextWait = Boolean(enabled);
+  if (stageViewMode === 'karaoke' && nextWait) {
+    nextWait = false;
+    waitModeBeforeKaraoke = null;
+    showGrimoireToast('Wait Mode is disabled in Karaoke Mode so vocals flow continuously.', 'info');
+  }
+  playbackState.waitMode = nextWait;
   syncCrowdFailStateForModeChange({ clearWarning: Boolean(playbackState.waitMode) });
   if (playbackState.waitMode) {
     playbackState.rhythmMode = false;
@@ -9573,6 +9621,9 @@ btnWaitMode.addEventListener('click', () => {
 if (btnRhythmMode) {
   btnRhythmMode.addEventListener('click', () => {
     playbackState.rhythmMode = !playbackState.rhythmMode;
+    if (stageViewMode === 'karaoke') {
+      waitModeBeforeKaraoke = null;
+    }
     if (playbackState.rhythmMode) {
       playbackState.waitMode = false;
       if (playbackState.accompanimentMode === 'auto-both') {
@@ -9591,6 +9642,9 @@ if (btnRhythmMode) {
         processSongAudioTriggers(playbackState.currentTime - 0.01, playbackState.currentTime + 0.005);
       }
       setStrikeStatusBadge('ready', '🥁 Rhythm Mode Active (Perfect ≤45ms • Great ≤90ms • Good ≤160ms)');
+    } else if (stageViewMode === 'karaoke') {
+      playbackState.waitMode = false;
+      setStrikeStatusBadge('ready', 'Arcade Mode Active (Continuous Playback)');
     } else {
       playbackState.waitMode = true;
       resetSongProgressFlags(playbackState.currentTime, { preserveTriggeredAtTarget: true });
@@ -9762,12 +9816,16 @@ songProgressSlider.addEventListener('mousedown', () => {
 songProgressSlider.addEventListener('input', (e) => {
   if (!currentSong) return;
   flushMidiOutputAllNotesOff();
+  const prevTime = playbackState.currentTime;
   const ratio = Number(e.target.value) / 1000;
   playbackState.currentTime = ratio * currentSong.duration;
   if (playbackState.currentTime < currentSong.duration) {
     songSessionStats.hasShownEndModal = false;
   }
   resetSongProgressFlags(playbackState.currentTime);
+  if (playbackState.currentTime < prevTime && spellSingingState?.scorer && typeof spellSingingState.scorer.resetFromTime === 'function') {
+    spellSingingState.scorer.resetFromTime(playbackState.currentTime);
+  }
   seekBackingAudioToSongTime(playbackState.currentTime);
   syncBackingAudioElement(playbackState.currentTime);
   updateTimelineUI();
@@ -10394,6 +10452,9 @@ btnBackingBand.addEventListener('click', () => {
   updateCapoControlsUI();
   if (!playbackState.backingBandEnabled && backingBandSynth) {
     backingBandSynth.releaseAll();
+  }
+  if (typeof applyCurrentStemMixToAudioElements === 'function') {
+    applyCurrentStemMixToAudioElements();
   }
   syncBackingAudioElement(playbackState.currentTime);
 });

@@ -81,30 +81,31 @@ function parseTxtVocalChart(input, fallbackTitle = 'Untitled Vocal Chart') {
   let sawEnd = false;
 
   for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
+    const line = rawLine.replace(/\r$/, '').trimStart();
+    const trimmed = line.trim();
+    if (!trimmed) continue;
 
-    if (line.startsWith('#')) {
-      const colonIdx = line.indexOf(':');
+    if (trimmed.startsWith('#')) {
+      const colonIdx = trimmed.indexOf(':');
       if (colonIdx > 1) {
-        const key = line.slice(1, colonIdx).trim().toUpperCase();
-        const val = line.slice(colonIdx + 1).trim();
+        const key = trimmed.slice(1, colonIdx).trim().toUpperCase();
+        const val = trimmed.slice(colonIdx + 1).trim();
         headers[key] = val;
       }
       continue;
     }
 
-    if (line === 'P1' || line === 'P 1') {
+    if (trimmed === 'P1' || trimmed === 'P 1') {
       activeVoice = 'P1';
       continue;
     }
-    if (line === 'P2' || line === 'P 2') {
+    if (trimmed === 'P2' || trimmed === 'P 2') {
       activeVoice = 'P2';
       hasP2 = true;
       continue;
     }
 
-    if (line === 'E' || line.startsWith('E ')) {
+    if (trimmed === 'E' || trimmed.startsWith('E ')) {
       sawEnd = true;
       break;
     }
