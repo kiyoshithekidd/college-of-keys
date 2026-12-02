@@ -4718,8 +4718,7 @@ body.view-mode-notation .grimoire-toast {
 
   .tavern-scene-stage .tavern-title-block,
   .tavern-scene-stage .tavern-station-card,
-  .tavern-scene-stage #tavern-bard-card,
-  .tavern-scene-stage #tavern-streak-calendar-card {
+  .tavern-scene-stage #tavern-bard-card {
     position: static;
     transform: none !important;
     width: 100% !important;
@@ -8471,41 +8470,10 @@ body.view-mode-notation .grimoire-toast {
   border: 0;
 }
 
-/* #261 & #263: Sleek top-right corner utility button on Tavern Title Screen */
-.tavern-corner-settings-btn {
-  position: absolute;
-  top: 18px;
-  right: 22px;
-  z-index: 12;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(20, 15, 11, 0.88);
-  border: 1px solid rgba(212, 175, 55, 0.45);
-  color: #f5e6c8;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-  transition: all 0.2s ease;
-}
-
-.tavern-corner-settings-btn:hover,
-.tavern-corner-settings-btn:focus-visible {
-  border-color: var(--radiant-gold);
-  color: #fff6cc;
-  background: rgba(34, 24, 16, 0.96);
-  box-shadow: 0 6px 18px rgba(255, 195, 0, 0.25);
-  outline: none;
-}
-
-/* #263: Always-visible Career & Warmup quick-launch row on Tavern Bard Spotlight */
+/* #263 & #290: Always-visible Career & Warmup quick-launch row on Tavern Bard Spotlight */
 .tavern-career-quick-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
   gap: 8px;
   margin-top: 8px;
   padding-top: 8px;
@@ -8516,6 +8484,18 @@ body.view-mode-notation .grimoire-toast {
   margin-top: 0;
   padding: 7px 9px;
   font-size: 0.78rem;
+  min-width: 0;
+}
+
+.tavern-career-quick-row span.tavern-college-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 @media (max-width: 900px) {
@@ -8524,7 +8504,7 @@ body.view-mode-notation .grimoire-toast {
   }
 }
 
-/* #261: Live Sustain (CC64) & Active Glyphs diagnostics in Bar 1 */
+/* #261 & #296: Live Sustain (CC64) & Active Glyphs diagnostics in Bar 1 */
 .hud-live-diag-pill {
   font-size: 0.75rem;
   padding: 4px 9px;
@@ -8536,11 +8516,13 @@ body.view-mode-notation .grimoire-toast {
 }
 
 .hud-active-glyphs-pill {
+  display: block;
+  text-align: center;
   min-width: 96px;
   max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
-  justify-content: center;
+  white-space: nowrap;
   color: var(--radiant-gold);
   font-weight: 600;
 }

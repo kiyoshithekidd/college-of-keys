@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.16.2] - 2026-12-02
+
+### Fixed
+- **Settings Audio Sync & Latency Wizard (`#288`):** Stopped active `latencyWizardState` inside `closeSettingsModal()`, and closed `#settings-modal` + dismissed `#tavern-main-menu` before opening `#audio-sync-popover` from `#btn-settings-open-sync`.
+- **Z-Index `Escape` Ordering, Grimoire Shortcuts & Settings ARIA Tablist (`#289`):** Sorted visible `.modal-backdrop` elements by computed `z-index` on `Escape` so stacked high-z-index modals (`#import-save-confirm-modal`, `#boo-off-modal`, `#performance-check-modal`) close first, added `!e.ctrlKey && !e.metaKey && !e.altKey` and OMR modal guards to Grimoire `A`/`D` page flips, and added `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard navigation to Settings tabs.
+- **Tavern Career Quick-Launch Pills & Toggle Text (`#290`):** Guarded `tavernBardCard`'s `keydown` handler with `e.target === tavernBardCard` so `Enter`/`Space` on Career pills activates the focused pill instead of opening Bardic Annals, switched `.tavern-career-quick-row` to a responsive auto-fit grid with normalized icon sizing, and fixed `#btn-toggle-bard-details` toggle copy to `'▾ XP & Streak'` / `'▴ Hide XP & Streak'`.
+- **Bar 1 Craft Pill, Progress Reset & Background Toast (`#292`):** Cleared `activeQuestChildProcess` before `updateQuestQueueUI()` in `launchNextQueuedJobIfAny()`, hid `#hud-quest-bg-pill` on errored/terminal states, reset `questLastProgressPct = 0` per job, and checked `grimoireSourcingModal` instead of `questBoardModal` for background completion toasts.
+- **Local Import Dismiss, Highway Off-Vocals Exit & Tavern Focus (`#294`):** Closed `#grimoire-sourcing-modal`, `#grimoire-spellbook-modal`, and `#tavern-main-menu` on local file import, exited Karaoke Mode back to `'highway'` when switching `#highway-instrument-select` off `instrument-vocals`, reset `previousSpellbookOrigin` on Spellbook load, and preserved Tavern focus when closing Tavern modals.
+- **Wait/Rhythm Sync, `aria-pressed` & Bar 1 Diagnostics (`#296`):** Synced `rhythmMode = false` and `syncPracticeTimingModeUI()` in `applyPracticeMode('preview')` and `startInteractiveTutorial()`, maintained `aria-pressed` on `#btn-wait-mode`, and switched `#active-notes-display` to block `text-overflow: ellipsis` so long chords don't clip symmetrically.
+- **Modal, CSS & Spellbook Module Hygiene (`#298`):** Removed dead `.tavern-corner-settings-btn` and `#tavern-streak-calendar-card` CSS, updated stale `"Quest Board"` copy to `"Add & Craft Spell"`, added backdrop click-to-close on `#omr-review-modal`, `#setlist-modal`, and `#lyric-paste-modal`, switched `#btn-close-settings` to `.modal-close-btn`, removed duplicate `tavern-btn` class, dismissed Tavern on `"⚔ Take the Stage"`, and injected `PREVIEW_DURATION_SEC`, `spellbookBundleStrip`, `getMidiCleanupGlobalEnabled`, and `clampAudioOffsetSec` via `ctx` in `modules/spellbook-ui.js`.
+
+---
+
 ## [1.16.1] - 2026-12-02
 
 ### Fixed

@@ -1,8 +1,9 @@
 # College of Keys — Progress & Roadmap
 
-Last Updated: 2026-12-02 (v1.16.1)
+Last Updated: 2026-12-02 (v1.16.2)
 
 ## Completed & Merged to `main`
+- **v1.16.2 (Milestone #16 — Tavern, Settings, Modals & Navigation UX):** `#288`, `#289`, `#290`, `#292`, `#294`, `#296`, `#298`
 - **v1.16.1 (Milestone #15 — Python ML, Windows Setup & Bundle Persistence):** `#273`, `#282`, `#283`, `#284`, `#285`, `#286`, `#287`
 - **v1.16.0 (Milestone #14 — Karaoke, Lyrics & Audio DSP Fixes):** `#271`, `#275`, `#276`, `#277`, `#278`, `#279`, `#280`, `#281`
 - **Bug Backlog & Maintenance:** `#98`–`#105`, `#107`, `#110`, `#121` (Electron `v45.3.4` runtime upgrade), `#122`
