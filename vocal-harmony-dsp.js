@@ -96,7 +96,11 @@ function createMidSideVocalProcessor(audioContext, mediaElement) {
     return null;
   }
   try {
-    const source = audioContext.createMediaElementSource(mediaElement);
+    const existingNode = mediaElement._loudnessGainNode || mediaElement._loudnessSourceNode || null;
+    if (existingNode && typeof existingNode.disconnect === 'function') {
+      try { existingNode.disconnect(); } catch {}
+    }
+    const source = existingNode || audioContext.createMediaElementSource(mediaElement);
 
     // Explicit 2-channel speakers upmix node ensures legacy 1-channel mono vocals.wav stems
     // become L=M, R=M (Side=0) rather than discrete ch0=M, ch1=0 before splitting.

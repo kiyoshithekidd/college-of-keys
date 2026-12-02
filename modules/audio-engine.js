@@ -82,7 +82,11 @@ function createAudioEngineModule(deps) {
       }
 
       if (!stEl) continue;
-      stEl.volume = vol;
+      if (typeof deps.applyBackingAudioVolumeWithGain === 'function') {
+        deps.applyBackingAudioVolumeWithGain(stEl, deps.currentSong);
+      } else {
+        stEl.volume = vol;
+      }
       stEl.muted = !isStemAudibleInMix(stemName, mix, playbackState.backingBandEnabled);
     }
     applyKaraokeKeyShiftToAudioElements();
@@ -103,7 +107,13 @@ function createAudioEngineModule(deps) {
       const row = stemMixerGrid.querySelector(`.stem-mixer-row[data-stem="${stemName}"]`);
       const muteBtn = stemMixerGrid.querySelector(`[data-stem-mute="${stemName}"]`);
       const soloBtn = stemMixerGrid.querySelector(`[data-stem-solo="${stemName}"]`);
-      const hasFile = Boolean(deps.currentSong.stemAudioEls[stemName]);
+      const hasFile = stemName === 'vocals'
+        ? Boolean(
+            deps.currentSong.stemAudioEls.vocals ||
+            deps.currentSong.stemAudioEls.vocals_lead ||
+            deps.currentSong.stemAudioEls.vocals_backing
+          )
+        : Boolean(deps.currentSong.stemAudioEls[stemName]);
       const stState = mix[stemName] || { muted: false, solo: false };
       const audible = hasFile && isStemAudibleInMix(stemName, mix, true);
 
@@ -155,7 +165,7 @@ function createAudioEngineModule(deps) {
     const activeInst = deps.currentSong.activeHighwayInstrument || 'piano';
     const nextMix = createDefaultStemMix();
     for (const st of STEM_NAMES) {
-      nextMix[st] = { muted: st === activeInst, solo: false };
+      nextMix[st] = { muted: st === activeInst && activeInst !== 'vocals', solo: false };
     }
     deps.currentSong.stemMix = normalizeStemMix(nextMix);
     applyCurrentStemMixToAudioElements();
@@ -634,7 +644,7 @@ function createAudioEngineModule(deps) {
     const bus = deps.currentSong.karaokePitchShiftBus;
     if (!bus) return;
 
-    if (deps.currentSong.stemAudioEls) {
+    if (deps.currentSong.stemAudioEls && Object.keys(deps.currentSong.stemAudioEls).length > 0) {
       for (const [stemName, stEl] of Object.entries(deps.currentSong.stemAudioEls)) {
         if (!stEl || stemName === 'drums') continue;
         if (stemName === 'vocals') {
@@ -644,14 +654,18 @@ function createAudioEngineModule(deps) {
           if (deps.currentSong.midSideVocalProcessor?.outputNode) {
             bus.attachMediaElement(stEl, { customSourceNode: deps.currentSong.midSideVocalProcessor.outputNode });
           } else {
-            bus.attachMediaElement(stEl);
+            const customNode = stEl._loudnessGainNode || stEl._loudnessSourceNode || null;
+            bus.attachMediaElement(stEl, customNode ? { customSourceNode: customNode } : undefined);
           }
         } else {
-          bus.attachMediaElement(stEl);
+          const customNode = stEl._loudnessGainNode || stEl._loudnessSourceNode || null;
+          bus.attachMediaElement(stEl, customNode ? { customSourceNode: customNode } : undefined);
         }
       }
     } else if (deps.currentSong.backingAudioEl) {
-      bus.attachMediaElement(deps.currentSong.backingAudioEl);
+      const bEl = deps.currentSong.backingAudioEl;
+      const customNode = bEl._loudnessGainNode || bEl._loudnessSourceNode || null;
+      bus.attachMediaElement(bEl, customNode ? { customSourceNode: customNode } : undefined);
     }
     bus.setSemitones(shift);
   }

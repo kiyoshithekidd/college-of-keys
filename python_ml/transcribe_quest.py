@@ -1018,10 +1018,17 @@ def _segment_f0_track_to_melody_notes(
     return _postprocess_vocal_highway_notes(raw_segments, fold_to_rh_piano=fold_to_rh_piano)
 
 
-def extract_vocal_melody_crepe(vocals_wav: Path, fold_to_rh_piano: bool = True, median_smooth_ms: int = 170):
+def extract_vocal_melody_crepe(
+    vocals_wav: Path,
+    fold_to_rh_piano: bool = True,
+    median_smooth_ms: int = 170,
+    rms_gate_ratio: float = 0.10,
+    min_dur_sec: float = 0.10,
+    min_hold_frames: int = 5,
+):
     """
     Issue #146 & #160: Extract a clean monophonic vocal contour from an isolated `vocals.wav` stem.
-    1. Prefers `torchcrepe` (CREPE pitch tracker with Viterbi decoding + periodicity gating + 170ms median filter).
+    1. Prefers `torchcrepe` (CREPE pitch tracker with Viterbi decoding + periodicity gating + median filter).
     2. Falls back to `librosa.pyin` when `torchcrepe` is not installed.
     3. Falls back to smoothed monophonic DSP contour extraction when `librosa` is unavailable.
     Returns `(vocal_notes, tracker_name)` or `([], None)`.
@@ -1047,7 +1054,8 @@ def extract_vocal_melody_crepe(vocals_wav: Path, fold_to_rh_piano: bool = True, 
             rms_frames = librosa.feature.rms(y=y, frame_length=1024, hop_length=hop_length)[0]
             peak_rms = float(np.max(rms_frames)) if len(rms_frames) > 0 else 0.0
             if peak_rms >= 1e-4:
-                rms_gate = max(0.008, peak_rms * 0.10)
+                rms_floor = 0.005 if not fold_to_rh_piano else 0.008
+                rms_gate = max(rms_floor, peak_rms * float(rms_gate_ratio))
 
                 # 1. Primary: torchcrepe (CREPE + Viterbi + vocal median smoothing)
                 try:
@@ -1089,8 +1097,8 @@ def extract_vocal_melody_crepe(vocals_wav: Path, fold_to_rh_piano: bool = True, 
                         midi_floats,
                         voiced,
                         rms_frames[:n],
-                        min_hold_frames=5,
-                        min_dur_sec=0.10,
+                        min_hold_frames=int(min_hold_frames),
+                        min_dur_sec=float(min_dur_sec),
                         fold_to_rh_piano=fold_to_rh_piano,
                         median_smooth_frames=smooth_frames,
                     )
@@ -1128,8 +1136,8 @@ def extract_vocal_melody_crepe(vocals_wav: Path, fold_to_rh_piano: bool = True, 
                         midi_floats,
                         voiced,
                         rms_frames[:n],
-                        min_hold_frames=5,
-                        min_dur_sec=0.10,
+                        min_hold_frames=int(min_hold_frames),
+                        min_dur_sec=float(min_dur_sec),
                         fold_to_rh_piano=fold_to_rh_piano,
                         median_smooth_frames=smooth_frames,
                     )
@@ -1834,13 +1842,16 @@ def transcribe_separated_stems_for_highways(stems_map: dict) -> dict:
         if not wav_p or not Path(wav_p).exists():
             continue
         try:
-            # Issue #160: Use CREPE / pYIN vocal contour tracker (170ms median vibrato smooth, true vocal register)
+            # Issue #160 & #271: Use CREPE / pYIN vocal contour tracker (110ms median vibrato smooth, lower soft-syllable gate)
             if stem_name == "vocals":
                 lead_or_vocals = stems_map.get("_vocals_for_pitch") or stems_map.get("vocals_lead") or wav_p
                 vocal_crepe_notes, _ = extract_vocal_melody_crepe(
                     Path(lead_or_vocals),
                     fold_to_rh_piano=False,
-                    median_smooth_ms=170,
+                    median_smooth_ms=110,
+                    rms_gate_ratio=0.06,
+                    min_dur_sec=0.08,
+                    min_hold_frames=4,
                 )
                 if vocal_crepe_notes:
                     stem_tracks["vocals"] = vocal_crepe_notes

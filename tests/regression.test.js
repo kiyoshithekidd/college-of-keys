@@ -880,7 +880,9 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(REPO_ROOT, 'index.html'));
   await new Promise((r) => setTimeout(r, 2200));
 
-  const domChecks = await win.webContents.executeJavaScript(`
+  let domChecks;
+  try {
+    domChecks = await win.webContents.executeJavaScript(`
     (async () => {
       const checks = {};
       checks.pianoKeyCount = (Array.isArray(whiteKeys) ? whiteKeys.length : 0) + (Array.isArray(blackKeys) ? blackKeys.length : 0);
@@ -1570,9 +1572,75 @@ app.whenReady().then(async () => {
         vocalSelectSwitchesToKaraoke
       );
 
+      // Milestone 14 (#275, #276, #279, #280, #281) DOM & audio-engine checks
+      // #275: Tap-to-Sync active tab unblocks startPlayback() even though lyricPasteModal is open
+      lyricPasteModal.classList.remove('hidden');
+      const tapSyncTabBtn = document.getElementById('btn-lyric-tab-tapsync');
+      if (tapSyncTabBtn) tapSyncTabBtn.click();
+      const tapSyncActive = isTapSyncTabActive();
+      const tapSyncAllowsPlayback = !(isAnyModalOpen() && !isTapSyncTabActive());
+      closeLyricPasteModal();
+
+      // #276: Single-file backingAudioEl with empty stemAudioEls {} still attaches to PitchShiftBus
+      if (!currentSong) loadBuiltInDemoSpell();
+      setStageViewMode('karaoke');
+      const m14PrevStemEls = currentSong.stemAudioEls;
+      const m14PrevBackingEl = currentSong.backingAudioEl;
+      const m14PrevBus = currentSong.karaokePitchShiftBus;
+      currentSong.stemAudioEls = {};
+      const m14FakeAudioEl = document.createElement('audio');
+      let m14AttachedEl = null;
+      currentSong.backingAudioEl = m14FakeAudioEl;
+      currentSong.karaokePitchShiftBus = {
+        attachMediaElement: (el) => { m14AttachedEl = el; return true; },
+        setSemitones: () => {},
+        dispose: () => {}
+      };
+      currentSong.karaokeKeyShiftSemitones = 2;
+      audioEngineModule.applyKaraokeKeyShiftToAudioElements();
+      const singleFilePitchShiftAttached = m14AttachedEl === m14FakeAudioEl;
+      currentSong.karaokeKeyShiftSemitones = 0;
+      currentSong.stemAudioEls = m14PrevStemEls;
+      currentSong.backingAudioEl = m14PrevBackingEl;
+      currentSong.karaokePitchShiftBus = m14PrevBus;
+
+      // #279: resetStemMixToDefault() keeps vocals unmuted on Vocal Highway
+      const m14PrevStems = currentSong.stems;
+      const m14PrevStemMix = currentSong.stemMix;
+      const m14PrevHwyInst = currentSong.activeHighwayInstrument;
+      currentSong.stems = { vocals: 'v.wav', piano: 'p.wav' };
+      currentSong.activeHighwayInstrument = 'vocals';
+      audioEngineModule.resetStemMixToDefault();
+      const vocalNotMutedOnReset = currentSong.stemMix.vocals && currentSong.stemMix.vocals.muted === false;
+      currentSong.stems = m14PrevStems;
+      currentSong.stemMix = m14PrevStemMix;
+      currentSong.activeHighwayInstrument = m14PrevHwyInst;
+
+      // #281: Wait Mode cannot be enabled while in Karaoke Mode & evaluateStrikeZoneInput ignores Karaoke
+      setWaitModeEnabled(true);
+      const waitBlockedInKaraoke = playbackState.waitMode === false;
+      playbackState.isPlaying = true;
+      const strikeIgnoredInKaraoke = evaluateStrikeZoneInput(60) === false;
+      playbackState.isPlaying = false;
+      setStageViewMode('highway');
+
+      checks.milestone14KaraokeAudioDsp = Boolean(
+        tapSyncActive &&
+        tapSyncAllowsPlayback &&
+        singleFilePitchShiftAttached &&
+        vocalNotMutedOnReset &&
+        waitBlockedInKaraoke &&
+        strikeIgnoredInKaraoke
+      );
+
       return checks;
     })();
   `);
+  } catch (execErr) {
+    console.error('EXECUTE_JS_ERROR:', execErr);
+    console.error('RENDERER_ERRORS:', rendererErrors);
+    throw execErr;
+  }
 
   const summary = {
     electronVersion: process.versions.electron,

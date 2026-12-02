@@ -250,3 +250,68 @@ test('Issue #159 & #161: song-bundle persists vocalMix, lyricsOffsetSec, and opt
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Issue #271: out-of-order LRCLIB word timestamps & missing syllables synthesize guide bars', () => {
+  const lrc = parseLrcText('[00:16.20]You\'ve <00:16.53>got <00:16.09>my <00:17.38>head');
+  const vocalNotes = [
+    { midi: 64, time: 16.22, endTime: 16.45, duration: 0.23, velocity: 0.8, hand: 1 },
+    { midi: 67, time: 17.40, endTime: 17.80, duration: 0.40, velocity: 0.8, hand: 1 }
+  ];
+  const chart = buildVocalChart({ vocalNotes, lrcLines: lrc, simplifyVocalTrack: false });
+  const labeled = chart.notes.filter((n) => n.lyric).map((n) => n.lyric);
+  assert.deepEqual(labeled, ["You've", 'got', 'my', 'head']);
+  // Monotonic ordering preserved
+  for (let i = 1; i < chart.notes.length; i++) {
+    assert.ok(chart.notes[i].time >= chart.notes[i - 1].time, 'notes must remain sorted chronologically');
+  }
+});
+
+test('Issue #277 & #281: findTargetNoteAtTime clamps endMargin and resetFromTime clears seeked phrases', () => {
+  const chart = {
+    notes: [
+      { index: 0, midi: 60, time: 1.0, endTime: 1.5, duration: 0.5, isRap: true },
+      { index: 1, midi: 64, time: 1.52, endTime: 2.0, duration: 0.48 }
+    ],
+    phrases: [
+      { index: 0, startTime: 1.0, endTime: 2.0, notes: [] }
+    ]
+  };
+  chart.phrases[0].notes = chart.notes;
+  const scorer = createVocalSessionScorer(chart);
+  // At 1.52s, note 1 has started so it must win over note 0's +0.06s margin
+  const targetAt152 = scorer.findTargetNoteAtTime(1.52);
+  assert.equal(targetAt152.index, 1);
+
+  // Rap note scores with rms even when midiFloat is null (#277)
+  const rapEval = scorer.recordFrame(1.2, { midiFloat: null, rms: 0.05 }, { scoringActive: true });
+  assert.equal(rapEval.inTune, true);
+
+  // Advance past phrase end to trigger rating, then resetFromTime(1.1) (#281)
+  scorer.recordFrame(2.2, { midiFloat: 64, rms: 0.05 }, { scoringActive: true });
+  assert.equal(scorer.state.ratedPhraseIndices.has(0), true);
+  scorer.resetFromTime(1.1);
+  assert.equal(scorer.state.ratedPhraseIndices.has(0), false);
+  assert.equal(chart.notes[1].fillRatio, 0);
+});
+
+test('Issue #278: back-to-back LRC lines switch without 350ms lag and UltraStar preserves trailing spaces', () => {
+  const lrc = parseLrcText('[00:12.60]Line one words\n[00:16.20]Line two words');
+  const chart = buildVocalChart({
+    vocalNotes: [
+      { midi: 60, time: 12.6, endTime: 16.1, duration: 3.5, velocity: 0.8, hand: 1 },
+      { midi: 62, time: 16.2, endTime: 18.0, duration: 1.8, velocity: 0.8, hand: 1 }
+    ],
+    lrcLines: lrc,
+    simplifyVocalTrack: false
+  });
+  const scorer = createVocalSessionScorer(chart);
+  const activeAtLine2Start = scorer.getActivePhraseIndices(16.25);
+  assert.equal(activeAtLine2Start.currentIdx, 1);
+
+  const { parseTxtVocalChart, buildVocalChartFromTxt } = require('../txt-vocal-chart.js');
+  const txt = '#TITLE:Space Test\n#BPM:120\n: 0 2 60 Hello \n: 2 2 62 world\nE\n';
+  const parsed = parseTxtVocalChart(txt);
+  const txtChart = buildVocalChartFromTxt(parsed);
+  assert.equal(txtChart.phrases[0].text, 'Hello world');
+});
+

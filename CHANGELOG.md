@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.16.0] - 2026-12-02
+
+### Fixed
+- **Missing Karaoke Vocal Pitch Bars & Syllables (`#271`):** Normalized out-of-order LRCLIB word timestamps monotonically per line, synthesized guide vocal pitch bars in `spell-singing.js` whenever a word-synced `.lrc` word lacks a matching `Stem: Vocals` note so every sung word has a visible bar and label, and tightened `extract_vocal_melody_crepe()` in `python_ml/transcribe_quest.py` (`110ms` smoothing, lower soft-syllable RMS gate) for future imports.
+- **Tap-to-Sync Playback Deadlock & Spacebar Repeat (`#275`):** Exempted `isTapSyncTabActive()` from `isAnyModalOpen()` in `startPlayback()` so users can Play/Pause audio while `#lyric-paste-modal` is open, and guarded Spacebar taps with `!e.repeat`.
+- **Karaoke Key Shift for Single-File Audio, MIDI-Only & Capo (`#276`):** Fixed `Object.keys(stemAudioEls).length > 0` in `modules/audio-engine.js` so single-file `backingAudioEl` routes through `PitchShiftBus`, transposed MIDI-only Karaoke accompaniment in `processSongAudioTriggers()`, and applied `currentSong.transposeSemitones` (Capo) to mapped vocal chart notes.
+- **Rap / Spoken Freestyle RMS Scoring & Scorer Margin Clamp (`#277`):** Passed `{ midiFloat: null, rms }` into `scorer.recordFrame()` when YIN pitch detection returns `null` so Rap (`F`/`G`) bars score on voice activity, and clamped `findTargetNoteAtTime()` `endMargin` against `next.time - 0.005`.
+- **Teleprompter & Auto-Zoom Lag + UltraStar Word Spacing (`#278`):** Capped `getActivePhraseIndices()` and `renderSpellSingingStage()` linger windows against `nextPhrase.startTime - 0.02` so back-to-back LRC lines switch crisply, and preserved trailing spaces on UltraStar `.txt` syllable lines in `txt-vocal-chart.js`.
+- **Vocal Stem Mute/Solo, Reset Mix & Backing Band Restore (`#279`):** Restored vocal stem gains and `midSideVocalProcessor` on Backing Band `OFF → ON`, updated `renderStemMixerUI()` to recognize discrete `vocals_lead`/`vocals_backing` stems, and exempted `'vocals'` from auto-muting in `resetStemMixToDefault()`.
+- **LUFS Loudness GainNode + PitchShift Compatibility & Cleanup (`#280`):** Stored and cleanly disconnected `_loudnessSourceNode` + `_loudnessGainNode` on song unload/switch, applied makeup gain on initial song load and stems, and shared the existing loudness Web Audio node with `PitchShiftBus` via `customSourceNode` to prevent `InvalidStateError`.
+- **Karaoke Wait/Rhythm Sync, Hidden Piano Guard & Seek/Loop Reset (`#281`):** Guarded `evaluateStrikeZoneInput()` in Karaoke Mode, prevented `setWaitModeEnabled(true)` / `btnRhythmMode` from enabling Wait Mode in Karaoke, and added `scorer.resetFromTime(songTime)` on backward scrubber seeks and rehearsal loop wraps.
+
+---
+
 ## [1.15.1] - 2026-12-01
 
 ### Fixed
