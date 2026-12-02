@@ -75,13 +75,58 @@ def stitch_musicxml_pages(xml_paths, warnings):
                 warnings.append(f"Page {page_idx} produced no musical parts and was skipped.")
                 continue
 
+            page_measure_count = max((len(p.findall('measure')) for p in page_parts), default=0)
+            if page_measure_count == 0:
+                warnings.append(f"Page {page_idx} produced no measures and was skipped.")
+                continue
+
             for p_idx, base_part in enumerate(base_parts):
-                if p_idx >= len(page_parts):
-                    continue
-                for m in page_parts[p_idx].findall('measure'):
-                    part_measure_counts[p_idx] += 1
-                    m.set('number', str(part_measure_counts[p_idx]))
-                    base_part.append(m)
+                appended = 0
+                if p_idx < len(page_parts):
+                    for m in page_parts[p_idx].findall('measure'):
+                        part_measure_counts[p_idx] += 1
+                        m.set('number', str(part_measure_counts[p_idx]))
+                        base_part.append(m)
+                        appended += 1
+                if appended < page_measure_count:
+                    missing = page_measure_count - appended
+                    warnings.append(
+                        f"Page {page_idx} omitted {missing} measure(s) for part {p_idx + 1}; inserted rest measure(s) to preserve alignment."
+                    )
+                    part_divs = 1
+                    part_beats = 4
+                    part_beat_type = 4
+                    for existing_m in base_part.findall('measure'):
+                        attr = existing_m.find('attributes')
+                        if attr is None:
+                            continue
+                        d_el = attr.find('divisions')
+                        if d_el is not None and d_el.text:
+                            try:
+                                part_divs = max(1, int(float(d_el.text)))
+                            except Exception:
+                                pass
+                        t_el = attr.find('time')
+                        if t_el is not None:
+                            b_el = t_el.find('beats')
+                            bt_el = t_el.find('beat-type')
+                            if b_el is not None and bt_el is not None and b_el.text and bt_el.text:
+                                try:
+                                    part_beats = max(1, int(float(b_el.text)))
+                                    part_beat_type = max(1, int(float(bt_el.text)))
+                                except Exception:
+                                    pass
+                    rest_dur_divs = max(1, int(round(part_divs * part_beats * (4.0 / part_beat_type))))
+                    for _ in range(missing):
+                        part_measure_counts[p_idx] += 1
+                        rest_m = ET.Element('measure', {'number': str(part_measure_counts[p_idx])})
+                        note_el = ET.SubElement(rest_m, 'note')
+                        ET.SubElement(note_el, 'rest', {'measure': 'yes'})
+                        dur_el = ET.SubElement(note_el, 'duration')
+                        dur_el.text = str(rest_dur_divs)
+                        voice_el = ET.SubElement(note_el, 'voice')
+                        voice_el.text = '1'
+                        base_part.append(rest_m)
         except Exception as exc:
             warnings.append(f"Page {page_idx} MusicXML stitch warning: {exc}")
 

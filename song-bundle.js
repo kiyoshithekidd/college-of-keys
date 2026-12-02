@@ -574,8 +574,11 @@ function saveBundleRecord({
         }
       }
       if (record.songId && entry.songId && entry.songId === record.songId) {
-        existingKey = k;
-        break;
+        const entryAbs = entry.notesPath ? fromPortablePath(entry.notesPath, baseDir) : null;
+        if (!entryAbs || !fs.existsSync(entryAbs)) {
+          existingKey = k;
+          break;
+        }
       }
     }
   }
@@ -604,6 +607,8 @@ function saveBundleRecord({
     } else {
       nextStems = null;
     }
+  } else if (record.audioUnlinked === true && !nextAudioPath) {
+    nextStems = null;
   }
 
   const nextStemMix = record.stemMix !== undefined

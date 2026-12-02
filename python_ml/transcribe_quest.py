@@ -1327,8 +1327,9 @@ def try_full_song_demucs_crepe_arrangement(
             stems = dict(stems)
             stems.update(roformer_out)
     if dereverb_vocals and not stems.get("_vocals_for_pitch"):
-        dry_vocals = try_dereverb_vocals_for_pitch(Path(stems["vocals"]), tmp_dir)
-        if dry_vocals and dry_vocals.exists():
+        dereverb_input = Path(stems.get("vocals_lead") or stems["vocals"])
+        dry_vocals = try_dereverb_vocals_for_pitch(dereverb_input, tmp_dir)
+        if dry_vocals and dry_vocals.exists() and dry_vocals.resolve() != dereverb_input.resolve():
             stems = dict(stems)
             stems["_vocals_for_pitch"] = dry_vocals
 
@@ -1985,6 +1986,7 @@ def try_separate_vocals_roformer(source_wav: Path, stems_dir: Path, tmp_dir: Pat
                 elif "vocal" in low:
                     vocals_src = p
             if vocals_src:
+                stems_dir.mkdir(parents=True, exist_ok=True)
                 dest_vocals = stems_dir / "vocals.wav"
                 shutil.copy2(vocals_src, dest_vocals)
                 result = {"vocals": dest_vocals}
@@ -2368,8 +2370,8 @@ def _convert_vtt_text_to_lrc(vtt_text: str):
     return "\n".join(lines_out) if lines_out else None
 
 
-def _extract_youtube_subtitles_lrc(yt_url: str, tmp_dir: Path):
-    """Tier 2: Extract English JSON3 or WebVTT subtitles via yt-dlp into `.lrc` format."""
+def _extract_youtube_subtitles_lrc(yt_url: str, tmp_dir: Path, lyrics_lang: str = "auto"):
+    """Tier 2: Extract JSON3 or WebVTT subtitles via yt-dlp into `.lrc` format."""
     if not yt_url or not tmp_dir:
         return None
     try:
@@ -2379,11 +2381,18 @@ def _extract_youtube_subtitles_lrc(yt_url: str, tmp_dir: Path):
 
     sub_dir = tmp_dir / "yt_subs"
     sub_dir.mkdir(parents=True, exist_ok=True)
+    lang_clean = str(lyrics_lang or "auto").strip()
+    if lang_clean and lang_clean.lower() != "auto":
+        sub_langs = [lang_clean, lang_clean.split("-")[0], "en"]
+        # Deduplicate while preserving order
+        sub_langs = list(dict.fromkeys([l for l in sub_langs if l]))
+    else:
+        sub_langs = ["en", "en-US", "en-GB"]
     ydl_opts = {
         "skip_download": True,
         "writesubtitles": True,
         "writeautomaticsub": True,
-        "subtitleslangs": ["en", "en-US", "en-GB"],
+        "subtitleslangs": sub_langs,
         "subtitlesformat": "json3/vtt/best",
         "outtmpl": str(sub_dir / "subs.%(ext)s"),
         "noplaylist": True,
@@ -2393,9 +2402,17 @@ def _extract_youtube_subtitles_lrc(yt_url: str, tmp_dir: Path):
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.extract_info(yt_url, download=True)
-        json3_files = sorted(sub_dir.glob("*.json3"))
-        if json3_files:
-            payload = json.loads(json3_files[0].read_text(encoding="utf-8", errors="replace"))
+        def _pick_preferred_sub(ext: str):
+            for lang in sub_langs:
+                matches = sorted(sub_dir.glob(f"*.{lang}.{ext}"))
+                if matches:
+                    return matches[0]
+            all_matches = sorted(sub_dir.glob(f"*.{ext}"))
+            return all_matches[0] if all_matches else None
+
+        json3_file = _pick_preferred_sub("json3")
+        if json3_file:
+            payload = json.loads(json3_file.read_text(encoding="utf-8", errors="replace"))
             lines_out = []
             for ev in payload.get("events", []):
                 segs = ev.get("segs") or []
@@ -2414,9 +2431,9 @@ def _extract_youtube_subtitles_lrc(yt_url: str, tmp_dir: Path):
             if lines_out:
                 return "\n".join(lines_out)
 
-        vtt_files = sorted(sub_dir.glob("*.vtt"))
-        if vtt_files:
-            vtt_lrc = _convert_vtt_text_to_lrc(vtt_files[0].read_text(encoding="utf-8", errors="replace"))
+        vtt_file = _pick_preferred_sub("vtt")
+        if vtt_file:
+            vtt_lrc = _convert_vtt_text_to_lrc(vtt_file.read_text(encoding="utf-8", errors="replace"))
             if vtt_lrc:
                 return vtt_lrc
     except Exception:
@@ -2424,7 +2441,7 @@ def _extract_youtube_subtitles_lrc(yt_url: str, tmp_dir: Path):
     return None
 
 
-def _transcribe_whisper_lrc(vocals_wav: Path):
+def _transcribe_whisper_lrc(vocals_wav: Path, lyrics_lang: str = "auto"):
     """Tier 3: Optional local `faster-whisper` word-timestamped transcription on `vocals.wav`."""
     if not vocals_wav or not Path(vocals_wav).exists():
         return None
@@ -2436,10 +2453,11 @@ def _transcribe_whisper_lrc(vocals_wav: Path):
     except Exception:
         return None
 
+    lang_arg = None if (not lyrics_lang or str(lyrics_lang).strip().lower() == "auto") else str(lyrics_lang).strip()
     try:
         log_status("transcribing", "Transcribing word-synced lyrics locally via faster-whisper...", 92)
         model = WhisperModel("base", device="auto", compute_type="int8")
-        segments, _ = model.transcribe(str(vocals_wav), word_timestamps=True, vad_filter=True)
+        segments, _ = model.transcribe(str(vocals_wav), language=lang_arg, word_timestamps=True, vad_filter=True)
         lines_out = []
         for seg in segments:
             words = getattr(seg, "words", None) or []
@@ -2475,9 +2493,19 @@ def _align_known_lyrics_to_vocals(vocals_wav: Path, plain_lyrics_text: str, lang
     try:
         import importlib.util
         if importlib.util.find_spec("stable_whisper") is None:
+            log_status(
+                "warning",
+                "Forced lyrics alignment requires stable-ts (install python_ml/requirements-pro.txt); saving provided lyrics without forced alignment.",
+                92,
+            )
             return ""
         import stable_whisper
-    except Exception:
+    except Exception as exc:
+        log_status(
+            "warning",
+            f"Could not import stable-ts for forced alignment ({exc}); saving provided lyrics without forced alignment.",
+            92,
+        )
         return ""
 
     lang_arg = None if (not language or language == "auto") else language
@@ -2527,11 +2555,19 @@ def fetch_synced_lyrics_for_import(
     lyrics_lang: str = "auto",
 ):
     """Run the synced lyrics cascade (with optional forced alignment) and persist <safe_base>.lrc."""
-    if output_lrc_path.exists():
+    has_explicit_lyrics = bool(known_lyrics_text and known_lyrics_text.strip())
+    if output_lrc_path.exists() and not has_explicit_lyrics:
         return output_lrc_path
     lrc_text = ""
-    if known_lyrics_text and known_lyrics_text.strip() and vocals_wav:
-        lrc_text = _align_known_lyrics_to_vocals(vocals_wav, known_lyrics_text, language=lyrics_lang)
+    if has_explicit_lyrics:
+        if vocals_wav:
+            lrc_text = _align_known_lyrics_to_vocals(vocals_wav, known_lyrics_text, language=lyrics_lang)
+        else:
+            log_status(
+                "warning",
+                "Provided --lyrics-file could not run forced alignment (no isolated vocals stem); saving provided lyrics text directly.",
+                92,
+            )
         if not lrc_text:
             lrc_text = known_lyrics_text.strip()
     if not lrc_text:
@@ -2541,9 +2577,9 @@ def fetch_synced_lyrics_for_import(
             if aligned:
                 lrc_text = aligned
     if not lrc_text and yt_url:
-        lrc_text = _extract_youtube_subtitles_lrc(yt_url, tmp_dir)
+        lrc_text = _extract_youtube_subtitles_lrc(yt_url, tmp_dir, lyrics_lang=lyrics_lang)
     if not lrc_text and vocals_wav:
-        lrc_text = _transcribe_whisper_lrc(vocals_wav)
+        lrc_text = _transcribe_whisper_lrc(vocals_wav, lyrics_lang=lyrics_lang)
     if lrc_text:
         try:
             output_lrc_path.write_text(lrc_text, encoding="utf-8")
@@ -2944,7 +2980,9 @@ def main():
                 return 0
 
             dest_midi_path = output_dir / f"{safe_base}.mid"
+            staged_midi_path = tmp_dir / f"{safe_base}.mid"
             dest_backing_path = None
+            created_backing_path = None
             created_stems_dir = None
 
             # 1. Decode input audio (.webm/.m4a/.mp3/.wav) to 22050Hz mono 16-bit PCM .wav first
@@ -2957,6 +2995,15 @@ def main():
             #    so that when fs.watch detects the new .mid file, the paired backing track is already on disk!
             if not args.no_backing:
                 try:
+                    ext_lower = source_audio_path.suffix.lower()
+                    predicted_backing = (
+                        output_dir / f"{safe_base}{ext_lower}"
+                        if ext_lower in (".wav", ".mp3", ".m4a", ".ogg", ".flac")
+                        else output_dir / f"{safe_base}.wav"
+                    )
+                    backing_existed_before = predicted_backing.exists()
+                    if not backing_existed_before and predicted_backing.resolve() != source_audio_path.resolve():
+                        created_backing_path = predicted_backing
                     dest_backing_path = save_playable_backing_audio(
                         source_audio_path,
                         output_dir,
@@ -2964,6 +3011,12 @@ def main():
                         tmp_dir,
                         mono_pcm_wav=pcm_wav if has_pcm_wav else None,
                     )
+                    if (
+                        dest_backing_path
+                        and not backing_existed_before
+                        and dest_backing_path.resolve() != source_audio_path.resolve()
+                    ):
+                        created_backing_path = dest_backing_path
                 except Exception:
                     dest_backing_path = None
 
@@ -2974,6 +3027,8 @@ def main():
             if args.split_stems and has_pcm_wav:
                 stems_dir = output_dir / f"{safe_base}_stems"
                 stems_dir_existed_before = stems_dir.exists()
+                if not stems_dir_existed_before:
+                    created_stems_dir = stems_dir
                 stereo_stem_input = tmp_dir / "decoded_stereo_44k.wav"
                 if dest_backing_path and dest_backing_path.exists() and dest_backing_path.suffix.lower() == ".wav":
                     stem_source_wav = dest_backing_path
@@ -2982,8 +3037,6 @@ def main():
                 else:
                     stem_source_wav = pcm_wav
                 stems_map = separate_audio_into_6_stems(stem_source_wav, stems_dir, tmp_dir)
-                if not stems_dir_existed_before and stems_dir.exists():
-                    created_stems_dir = stems_dir
                 if args.vocal_sep_preset == "roformer":
                     roformer_stems = try_separate_vocals_roformer(
                         stem_source_wav, stems_dir, tmp_dir, include_instrumental=not bool(stems_map)
@@ -2995,9 +3048,10 @@ def main():
                     vocal_sub = try_split_lead_and_backing_vocals(Path(stems_map["vocals"]), stems_dir, tmp_dir)
                     if vocal_sub:
                         stems_map.update(vocal_sub)
-                if args.dereverb_vocals and stems_map and stems_map.get("vocals"):
-                    dry_vocals = try_dereverb_vocals_for_pitch(Path(stems_map["vocals"]), tmp_dir)
-                    if dry_vocals and dry_vocals.exists():
+                if args.dereverb_vocals and stems_map and (stems_map.get("vocals_lead") or stems_map.get("vocals")):
+                    dereverb_input = Path(stems_map.get("vocals_lead") or stems_map["vocals"])
+                    dry_vocals = try_dereverb_vocals_for_pitch(dereverb_input, tmp_dir)
+                    if dry_vocals and dry_vocals.exists() and dry_vocals.resolve() != dereverb_input.resolve():
                         stems_map["_vocals_for_pitch"] = dry_vocals
                 stem_tracks = transcribe_separated_stems_for_highways(stems_map)
 
@@ -3020,7 +3074,7 @@ def main():
                 if has_demucs and has_pcm_wav:
                     demucs_engine = try_full_song_demucs_crepe_arrangement(
                         pcm_wav,
-                        dest_midi_path,
+                        staged_midi_path,
                         tmp_dir=tmp_dir,
                         song_title=title,
                         existing_stems_map=stems_map if stems_map else None,
@@ -3069,7 +3123,7 @@ def main():
 
                 if try_transkun_transcription(
                     transkun_input,
-                    dest_midi_path,
+                    staged_midi_path,
                     song_title=title,
                     arrangement_mode=arrangement_mode,
                     stem_tracks=stem_tracks,
@@ -3080,7 +3134,7 @@ def main():
             if used_engine is None:
                 if try_basic_pitch_transcription(
                     inference_audio_path,
-                    dest_midi_path,
+                    staged_midi_path,
                     song_title=title,
                     arrangement_mode=arrangement_mode,
                     stem_tracks=stem_tracks,
@@ -3093,7 +3147,7 @@ def main():
                     dsp_source = inference_audio_path if Path(inference_audio_path).exists() else pcm_wav
                     transcribe_wav_polyphonic_dsp(
                         dsp_source,
-                        dest_midi_path,
+                        staged_midi_path,
                         song_title=title,
                         arrangement_mode=arrangement_mode,
                         stem_tracks=stem_tracks,
@@ -3166,6 +3220,12 @@ def main():
                 except Exception:
                     pass
 
+            # 7. Atomically publish staged .mid into Imports/ AFTER .lrc and .bundle.json are on disk (#285)
+            if staged_midi_path.exists():
+                shutil.copy2(staged_midi_path, dest_midi_path)
+            else:
+                raise RuntimeError("Transcription finished without producing a MIDI file.")
+
             clean_stems = {k: str(v) for k, v in stems_map.items() if not k.startswith("_")} if stems_map else None
             log_status(
                 "complete",
@@ -3187,12 +3247,12 @@ def main():
             return 0
 
     except BaseException as err:
-        # Roll back newly created Imports/ backing WAV and *_stems/ directory if MIDI failed (#213)
+        # Roll back ONLY newly created Imports/ backing WAV and *_stems/ directory if MIDI failed (#213, #283)
         try:
             midi_missing = 'dest_midi_path' in locals() and dest_midi_path and not Path(dest_midi_path).exists()
             if midi_missing:
-                if 'dest_backing_path' in locals() and dest_backing_path and Path(dest_backing_path).exists():
-                    Path(dest_backing_path).unlink(missing_ok=True)
+                if 'created_backing_path' in locals() and created_backing_path and Path(created_backing_path).exists():
+                    Path(created_backing_path).unlink(missing_ok=True)
                 if 'created_stems_dir' in locals() and created_stems_dir and Path(created_stems_dir).exists():
                     shutil.rmtree(created_stems_dir, ignore_errors=True)
         except Exception:

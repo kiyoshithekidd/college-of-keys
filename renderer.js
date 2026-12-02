@@ -5912,6 +5912,8 @@ function persistGrimoireIndex() {
     totalNotes: entry.totalNotes,
     keySignature: entry.keySignature || null,
     backingAudioPath: entry.backingAudioPath || null,
+    stems: entry.stems || null,
+    sidecarPath: entry.sidecarPath || null,
     loudnessGainDb: entry.loudnessGainDb || 0,
     sheetMusicPath: entry.sheetMusicPath || null,
     youtubeUrl: entry.youtubeUrl || null,
@@ -5977,7 +5979,7 @@ function scanWatchedDirectories(notifyOnNew = false) {
     { dir: MIDI_TEST_DIR, sourceTag: 'Test Library' }
   ];
 
-  // Fast-path skip when neither watched directories, bundle store, nor global MIDI hygiene changed (#217)
+  // Fast-path skip when neither watched directories, contained file mtimes/sizes, bundle store, nor global MIDI hygiene changed (#217, #286)
   let bundleStoreMtime = 0;
   try {
     if (fs.existsSync(BUNDLE_STORE_PATH)) {
@@ -5989,9 +5991,24 @@ function scanWatchedDirectories(notifyOnNew = false) {
   const dirMtimes = {};
   for (const { dir } of dirsToScan) {
     try {
-      dirMtimes[dir] = fs.existsSync(dir) ? (fs.statSync(dir).mtimeMs || 0) : 0;
+      if (!fs.existsSync(dir)) {
+        dirMtimes[dir] = '0';
+        continue;
+      }
+      const dm = fs.statSync(dir).mtimeMs || 0;
+      let fileSig = 0;
+      const entries = fs.readdirSync(dir);
+      for (let i = 0; i < entries.length; i++) {
+        const name = entries[i];
+        if (!/\.(mid|midi|musicxml|xml|mxl|txt|json|lrc)$/i.test(name)) continue;
+        try {
+          const st = fs.statSync(path.join(dir, name));
+          fileSig += (st.mtimeMs || 0) + (st.size || 0);
+        } catch {}
+      }
+      dirMtimes[dir] = `${dm}:${entries.length}:${Math.round(fileSig)}`;
     } catch {
-      dirMtimes[dir] = 0;
+      dirMtimes[dir] = '0';
     }
   }
   const lastCache = scanWatchedDirectories._lastCacheState;
@@ -6057,6 +6074,8 @@ function scanWatchedDirectories(notifyOnNew = false) {
           if (existing._appliedCleanupEnabled === nextCleanupEnabled) {
             const nextTitle = (bundle.title && bundle.title.trim()) || existing.rawTitle || existing.title;
             const nextAudio = bundle.backingAudioPath || null;
+            const nextStems = bundle.stems || null;
+            const nextLoudness = bundle.loudnessGainDb || 0;
             const nextSheet = bundle.sheetMusicPath || null;
             const nextYt = bundle.youtubeUrl || null;
             const nextSpotify = bundle.spotifyUrl || null;
@@ -6069,6 +6088,8 @@ function scanWatchedDirectories(notifyOnNew = false) {
             if (
               existing.title !== nextTitle ||
               existing.backingAudioPath !== nextAudio ||
+              JSON.stringify(existing.stems || null) !== JSON.stringify(nextStems) ||
+              (existing.loudnessGainDb || 0) !== nextLoudness ||
               existing.sheetMusicPath !== nextSheet ||
               existing.youtubeUrl !== nextYt ||
               existing.spotifyUrl !== nextSpotify ||
@@ -6080,6 +6101,8 @@ function scanWatchedDirectories(notifyOnNew = false) {
             ) {
               existing.title = nextTitle;
               existing.backingAudioPath = nextAudio;
+              existing.stems = nextStems;
+              existing.loudnessGainDb = nextLoudness;
               existing.sheetMusicPath = nextSheet;
               existing.youtubeUrl = nextYt;
               existing.spotifyUrl = nextSpotify;
@@ -6697,7 +6720,7 @@ function collectGrimoireEntryFiles(entry) {
       try {
         const dir = path.dirname(entry.filePath);
         const base = path.basename(entry.filePath).replace(/\.(mid|midi|musicxml|xml|mxl|txt)$/i, '');
-        const pairedExts = ['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.musicxml', '.mxl', '.xml', '.pdf'];
+        const pairedExts = ['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.musicxml', '.mxl', '.xml', '.pdf', '.lrc', '.bundle.json'];
         for (const ext of pairedExts) {
           pushCandidate(path.join(dir, `${base}${ext}`));
         }
@@ -11327,6 +11350,7 @@ function downloadYoutubeAudioOnlyForBundle({ url, outputDir, stem, title = '' })
     let stdoutBuffer = '';
     let resolvedBackingPath = null;
     let resolvedTitle = null;
+    let resolvedLoudnessGainDb = 0;
     let errorFromStatus = null;
 
     let child;
@@ -11356,6 +11380,7 @@ function downloadYoutubeAudioOnlyForBundle({ url, outputDir, stem, title = '' })
           if (payload.stage === 'complete') {
             resolvedBackingPath = payload.backing_path || null;
             resolvedTitle = payload.title || null;
+            resolvedLoudnessGainDb = Number.isFinite(Number(payload.loudnessGainDb)) ? Number(payload.loudnessGainDb) : 0;
             setQuestStageUI('running', 'Binding Bundle...', 92, msg);
           } else if (payload.stage === 'error') {
             errorFromStatus = msg;
@@ -11409,7 +11434,11 @@ function downloadYoutubeAudioOnlyForBundle({ url, outputDir, stem, title = '' })
       if (btnSaveSongBundle) btnSaveSongBundle.disabled = false;
 
       if (code === 0 && !errorFromStatus && resolvedBackingPath && fs.existsSync(resolvedBackingPath)) {
-        resolve({ backingPath: resolvedBackingPath, fetchedTitle: resolvedTitle });
+        resolve({
+          backingPath: resolvedBackingPath,
+          fetchedTitle: resolvedTitle,
+          loudnessGainDb: resolvedLoudnessGainDb
+        });
       } else {
         const errMsg = errorFromStatus || `Backing audio download exited with code ${code}.`;
         setQuestStageUI('error', 'Download Failed', 0, errMsg);
@@ -11573,6 +11602,7 @@ async function runSaveSongBundle() {
     // Fetch YouTube stereo audio BEFORE writing new MIDI/sheet files so failures leave ./Imports clean
     let downloadedAudioPath = null;
     let fetchedTitle = null;
+    let downloadedLoudnessGainDb = undefined;
     if (shouldDownloadYoutube) {
       const dlResult = await downloadYoutubeAudioOnlyForBundle({
         url: youtubeUrlRaw,
@@ -11582,6 +11612,9 @@ async function runSaveSongBundle() {
       });
       downloadedAudioPath = dlResult.backingPath;
       fetchedTitle = dlResult.fetchedTitle;
+      if (Number.isFinite(Number(dlResult.loudnessGainDb))) {
+        downloadedLoudnessGainDb = Number(dlResult.loudnessGainDb);
+      }
     }
 
     if (hasPickedNotes) {
@@ -11667,6 +11700,8 @@ async function runSaveSongBundle() {
         notesPath: destNotesPath,
         sheetMusicPath: finalSheetPath,
         backingAudioPath: finalAudioPath,
+        stems: questBundleState.audioCleared && !finalAudioPath ? null : undefined,
+        loudnessGainDb: downloadedLoudnessGainDb !== undefined ? downloadedLoudnessGainDb : undefined,
         audioUnlinked: nextAudioUnlinked,
         sheetUnlinked: nextSheetUnlinked,
         youtubeUrl: youtubeUrlRaw || null,
@@ -12641,6 +12676,7 @@ async function startOmrImportFromFile(file) {
   activeOmrState.child = child;
 
   let latestWarnings = [];
+  let lastOmrErrorMessage = '';
   let stdoutBuf = '';
   child.stdout.on('data', (chunk) => {
     if (activeOmrState.child !== child) return;
@@ -12656,6 +12692,9 @@ async function startOmrImportFromFile(file) {
         }
         if (omrStatusText && st.message) {
           omrStatusText.textContent = st.message;
+        }
+        if (st.stage === 'error' && st.message) {
+          lastOmrErrorMessage = st.message;
         }
         if (Array.isArray(st.warnings)) {
           latestWarnings = st.warnings;
@@ -12682,7 +12721,8 @@ async function startOmrImportFromFile(file) {
     if (activeOmrState.child !== child) return;
     activeOmrState.child = null;
     if (code !== 0 || !fs.existsSync(tempXmlPath)) {
-      const msg = omrStatusText?.textContent || stderrText.trim().split(/\r?\n/).pop() || 'OMR conversion failed.';
+      const stderrLine = stderrText.trim().split(/\r?\n/).filter(Boolean).pop();
+      const msg = lastOmrErrorMessage || stderrLine || 'OMR conversion failed.';
       showGrimoireToast(`OMR failed: ${msg}`, 'error');
       closeOmrReviewModal();
       return;

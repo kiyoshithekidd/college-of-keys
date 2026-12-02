@@ -71,6 +71,39 @@ class TestTranscribeQuestHelpers(unittest.TestCase):
             gain = tq.measure_audio_loudness_lufs(REPO_ROOT / "package.json")
         self.assertEqual(gain, 2.0)  # -14 - (-20) = +6, capped by true peak -1 - (-3) = +2.0 dB
 
+    def test_explicit_lyrics_file_overwrites_lrc_and_warns_when_stable_ts_missing(self):
+        """Regression test for #273 & #285: explicit --lyrics-file overwrites stale .lrc and emits a clear warning."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            lrc_path = Path(td) / "song.lrc"
+            lrc_path.write_text("[00:01.00] Stale cached line\n", encoding="utf-8")
+            fake_wav = Path(td) / "vocals.wav"
+            fake_wav.write_bytes(b"RIFF")
+            buf = io.StringIO()
+            with mock.patch("sys.stdout", buf), \
+                 mock.patch("importlib.util.find_spec", return_value=None):
+                res = tq.fetch_synced_lyrics_for_import(
+                    title="Test",
+                    output_lrc_path=lrc_path,
+                    vocals_wav=fake_wav,
+                    known_lyrics_text="Fresh custom lyric line",
+                    lyrics_lang="en",
+                )
+            self.assertEqual(res, lrc_path)
+            self.assertEqual(lrc_path.read_text(encoding="utf-8"), "Fresh custom lyric line")
+            self.assertIn("stable-ts", buf.getvalue())
+
+    def test_setup_ml_env_bat_has_delayed_expansion_and_quoted_pip_specs(self):
+        """Regression test for #282: setup_ml_env.bat must use EnableDelayedExpansion and quote all >= specs."""
+        bat_text = (REPO_ROOT / "python_ml" / "setup_ml_env.bat").read_text(encoding="utf-8")
+        self.assertIn("setlocal EnableDelayedExpansion", bat_text)
+        self.assertIn('"!BASE_PYTHON!"', bat_text)
+        for line in bat_text.splitlines():
+            if "pip install" in line and ">=" in line:
+                # Every >= token must be inside double quotes so cmd.exe does not redirect stdout
+                unquoted = re.sub(r'"[^"]*"', "", line)
+                self.assertNotIn(">=", unquoted, f"Unquoted >= found in pip line: {line}")
+
 
 class TestOmrImportHelpers(unittest.TestCase):
     def test_emit_status_emits_valid_json(self):
@@ -83,6 +116,43 @@ class TestOmrImportHelpers(unittest.TestCase):
         self.assertEqual(payload["stage"], "recognizing")
         self.assertEqual(payload["percent"], 42)
         self.assertEqual(payload["page"], 1)
+
+    def test_stitch_musicxml_pages_pads_missing_parts_with_rests(self):
+        """Regression test for #287: missing part on page 2 gets rest measure(s) so page 3 stays aligned."""
+        import tempfile
+        import xml.etree.ElementTree as ET
+        p1_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<score-partwise version="3.1">'
+            '<part id="P1"><measure number="1"><note><rest/></note></measure></part>'
+            '<part id="P2"><measure number="1"><note><rest/></note></measure></part>'
+            '</score-partwise>'
+        )
+        p2_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<score-partwise version="3.1">'
+            '<part id="P1"><measure number="1"><note><rest/></note></measure></part>'
+            '</score-partwise>'
+        )
+        p3_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<score-partwise version="3.1">'
+            '<part id="P1"><measure number="1"><note><rest/></note></measure></part>'
+            '<part id="P2"><measure number="1"><note><rest/></note></measure></part>'
+            '</score-partwise>'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            f1, f2, f3 = Path(td) / "p1.xml", Path(td) / "p2.xml", Path(td) / "p3.xml"
+            f1.write_text(p1_xml, encoding="utf-8")
+            f2.write_text(p2_xml, encoding="utf-8")
+            f3.write_text(p3_xml, encoding="utf-8")
+            warnings = []
+            stitched = omr_import.stitch_musicxml_pages([f1, f2, f3], warnings)
+            root = ET.fromstring(stitched)
+            parts = root.findall("part")
+            self.assertEqual(len(parts[0].findall("measure")), 3)
+            self.assertEqual(len(parts[1].findall("measure")), 3)
+            self.assertTrue(any("part 2" in w for w in warnings))
 
 
 if __name__ == "__main__":
