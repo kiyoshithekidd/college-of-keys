@@ -353,6 +353,10 @@ function createAudioEngineModule(deps) {
         deps.isAuditionPending = false;
         if (!deps.audioAuditionEl && btnSyncAudition) {
           btnSyncAudition.textContent = '\uD83D\uDD0A Audition 0:00';
+          btnSyncAudition.classList.remove('is-auditioning');
+        }
+        if (!deps.audioAuditionEl && btnSyncMarkBeat1) {
+          btnSyncMarkBeat1.classList.remove('is-armed');
         }
         return;
       }

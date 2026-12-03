@@ -1110,9 +1110,13 @@ function buildScoreData(song, options = {}) {
   let keyIsEstimated = false;
   let fallbackKey = 'C';
   if (explicitKeySigs.length === 0) {
-    estimatedKey = estimateKeySignature(allPrepared);
-    fallbackKey = estimatedKey.vfKeySpec;
-    keyIsEstimated = true;
+    if (xmlMeta && Array.isArray(xmlMeta.keySignatures)) {
+      explicitKeySigs.push({ ticks: 0, fifths: 0, mode: 'major', vfKeySpec: 'C' });
+    } else {
+      estimatedKey = estimateKeySignature(allPrepared);
+      fallbackKey = estimatedKey.vfKeySpec;
+      keyIsEstimated = true;
+    }
   }
   const keySigMap = buildKeySigMap(explicitKeySigs, fallbackKey);
   const transposeSemitones = Math.round(Number(song.transposeSemitones) || 0);

@@ -56,6 +56,83 @@ class TestTranscribeQuestHelpers(unittest.TestCase):
         self.assertIn("<00:01.25> Hello", out)
         self.assertIn("<00:01.75> bard", out)
 
+    def test_align_known_lyrics_round_trips_unicode_through_js_parser(self):
+        """Regression test for #198 (from PR #255): Unicode enhanced LRC round-trips through parseEnhancedLrcText."""
+        import subprocess
+        fake_result = types.SimpleNamespace(segments=[
+            types.SimpleNamespace(start=1.20, words=[
+                types.SimpleNamespace(start=1.25, word=" Luz"),
+                types.SimpleNamespace(start=1.62, word=" cálida"),
+            ]),
+            types.SimpleNamespace(start=2.5, words=[], text=" canción azul "),
+        ])
+        fake_sw = types.ModuleType("stable_whisper")
+        fake_model = mock.Mock()
+        fake_model.align.return_value = fake_result
+        fake_sw.load_model = mock.Mock(return_value=fake_model)
+
+        tmp_wav = REPO_ROOT / "package.json"
+        with mock.patch.dict(sys.modules, {"stable_whisper": fake_sw}), \
+             mock.patch("importlib.util.find_spec", return_value=object()):
+            lrc = tq._align_known_lyrics_to_vocals(tmp_wav, "Luz azul", language="es")
+
+        self.assertEqual(lrc, "[00:01.25] <00:01.25> Luz <00:01.62> cálida\n[00:02.50] canción azul\n")
+        fake_sw.load_model.assert_called_once_with("base", device="cuda")
+        fake_model.align.assert_called_once_with(str(tmp_wav), "Luz azul", language="es")
+        subprocess.run(
+            [
+                "node",
+                "-e",
+                "const assert = require('node:assert/strict');"
+                "const { parseEnhancedLrcText } = require('./lyrics-fetcher');"
+                "const lines = parseEnhancedLrcText(require('node:fs').readFileSync(0, 'utf8'));"
+                "assert.equal(lines.length, 2);"
+                "assert.deepEqual(lines[0].words.map(w => w.text), ['Luz', 'cálida']);"
+                "assert.equal(lines[1].text, 'canción azul');",
+            ],
+            cwd=REPO_ROOT,
+            input=lrc,
+            text=True,
+            check=True,
+        )
+
+    def test_align_known_lyrics_retries_backend_error_once_on_cpu(self):
+        """Regression test for #198 (from PR #255): backend error on CUDA retries once on CPU."""
+        fake_sw = types.ModuleType("stable_whisper")
+        fake_model = mock.Mock()
+        fake_model.align.side_effect = [
+            RuntimeError("CUDA unavailable"),
+            types.SimpleNamespace(segments=[types.SimpleNamespace(start=3, text="voz")]),
+        ]
+        fake_sw.load_model = mock.Mock(return_value=fake_model)
+
+        tmp_wav = REPO_ROOT / "package.json"
+        with mock.patch.dict(sys.modules, {"stable_whisper": fake_sw}), \
+             mock.patch("importlib.util.find_spec", return_value=object()):
+            out = tq._align_known_lyrics_to_vocals(tmp_wav, "voz", language="auto")
+
+        self.assertEqual(out, "[00:03.00] voz\n")
+        self.assertEqual([c.kwargs["device"] for c in fake_sw.load_model.call_args_list], ["cuda", "cpu"])
+
+    def test_align_known_lyrics_does_not_retry_formatting_failure(self):
+        """Regression test for #198 (from PR #255): formatting error logs warning and does not retry on CPU."""
+        fake_sw = types.ModuleType("stable_whisper")
+        fake_model = mock.Mock()
+        fake_model.align.return_value = types.SimpleNamespace(
+            segments=[types.SimpleNamespace(start=float("inf"), text="voz")]
+        )
+        fake_sw.load_model = mock.Mock(return_value=fake_model)
+
+        tmp_wav = REPO_ROOT / "package.json"
+        with mock.patch.dict(sys.modules, {"stable_whisper": fake_sw}), \
+             mock.patch("importlib.util.find_spec", return_value=object()), \
+             mock.patch.object(tq, "log_status") as mock_log:
+            out = tq._align_known_lyrics_to_vocals(tmp_wav, "voz", language="auto")
+
+        self.assertEqual(out, "")
+        fake_sw.load_model.assert_called_once_with("base", device="cuda")
+        self.assertTrue(any("format" in str(c).lower() for c in mock_log.call_args_list))
+
     def test_loudness_lufs_regex_ignores_braces_in_metadata(self):
         """Regression test for #229: metadata containing {Live} must not break JSON extraction."""
         fake_stderr = (
