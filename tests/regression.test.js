@@ -392,6 +392,39 @@ async function runUnitTests() {
     assert.ok(midiObj.tracks.some((t) => t.name.includes('Staff 3') && t.notes.length === 1), 'Staff 3 notes must not be dropped');
     const m2 = parsed.metadata.measures[1];
     assert.ok(Math.abs((m2.endTicks - m2.startTicks) - 1920) <= 2, 'Durationless <rest measure="yes"/> must span a full 4/4 bar');
+
+    // #246: Keyless MusicXML defaults to explicit C major (not estimated)
+    const keylessXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>480</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>480</duration></note>
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>480</duration></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>480</duration></note>
+    </measure>
+  </part>
+</score-partwise>`;
+    const keylessParsed = mxml.convertMusicXmlToMidiBuffer(Buffer.from(keylessXml, 'utf8'), 'Keyless.musicxml');
+    assert.deepStrictEqual(
+      keylessParsed.metadata.keySignatures,
+      [{ ticks: 0, fifths: 0, mode: 'major', vfKeySpec: 'C' }],
+      'Keyless MusicXML must default to explicit C major metadata'
+    );
+    const notationEngine = require(path.join(REPO_ROOT, 'notation-engine.js'));
+    const keylessScore = notationEngine.buildScoreData({
+      title: 'Keyless',
+      duration: 2,
+      track1Notes: [{ midi: 60, time: 0, duration: 0.5 }, { midi: 65, time: 0.5, duration: 0.5 }],
+      track2Notes: [],
+      musicXmlMeta: { ...keylessParsed.metadata, keySignatures: [] }
+    });
+    assert.strictEqual(keylessScore.keyIsEstimated, false, 'Keyless MusicXML must not mark key as estimated');
+    assert.strictEqual(keylessScore.keySigMap.getAtTick(0).vfKeySpec, 'C');
   });
 
   await record('Issue #141 Song bundle leading-dot path, cleared fields & MIDI hygiene track selection', () => {

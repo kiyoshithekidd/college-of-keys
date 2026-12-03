@@ -2532,25 +2532,30 @@ def _align_known_lyrics_to_vocals(vocals_wav: Path, plain_lyrics_text: str, lang
 
     if result is None:
         return ""
-    lines_out = []
-    for seg in getattr(result, "segments", []) or []:
-        words = getattr(seg, "words", None) or []
-        if words:
-            seg_start = f"[{_format_lrc_ts(float(getattr(words[0], 'start', seg.start) or 0.0))}]"
-            word_tokens = []
-            for w in words:
+    try:
+        lines_out = []
+        for seg in getattr(result, "segments", []) or []:
+            seg_start = getattr(seg, "start", 0.0) or 0.0
+            timed_words = []
+            for w in getattr(seg, "words", None) or []:
                 w_txt = str(getattr(w, "word", "") or "").strip()
                 if not w_txt:
                     continue
-                w_ts = f"<{_format_lrc_ts(float(getattr(w, 'start', seg.start) or 0.0))}>"
-                word_tokens.append(f"{w_ts} {w_txt}")
-            if word_tokens:
-                lines_out.append(f"{seg_start} {' '.join(word_tokens)}")
-        else:
-            s_txt = str(getattr(seg, "text", "") or "").strip()
-            if s_txt:
-                lines_out.append(f"[{_format_lrc_ts(float(getattr(seg, 'start', 0.0) or 0.0))}] {s_txt}")
-    return "\n".join(lines_out) + "\n" if lines_out else ""
+                w_start = getattr(w, "start", None)
+                w_stamp = _format_lrc_ts(float(seg_start if w_start is None else w_start))
+                timed_words.append((w_stamp, w_txt))
+            if timed_words:
+                line_stamp = timed_words[0][0]
+                word_tokens = " ".join(f"<{stamp}> {txt}" for stamp, txt in timed_words)
+                lines_out.append(f"[{line_stamp}] {word_tokens}")
+            else:
+                s_txt = str(getattr(seg, "text", "") or "").strip()
+                if s_txt:
+                    lines_out.append(f"[{_format_lrc_ts(float(seg_start))}] {s_txt}")
+        return "\n".join(lines_out) + "\n" if lines_out else ""
+    except (TypeError, ValueError, OverflowError) as exc:
+        log_status("warning", f"Could not format aligned lyrics: {exc}", 92)
+        return ""
 
 def fetch_synced_lyrics_for_import(
     title: str,
