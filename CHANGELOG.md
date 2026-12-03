@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.16.4] - 2026-12-03
+
+### Fixed
+- **Forced-Alignment LRC Formatting Guard & Offline Tests (`#198`, PR #305):** Wrapped enhanced-LRC serialization in `python_ml/transcribe_quest.py` `_align_known_lyrics_to_vocals()` with `try/except (TypeError, ValueError, OverflowError)`, filtered blank word tokens before picking the line timestamp, checked `word.start is None` explicitly, and added 3 offline regression tests to `tests/python_ml.test.py` (Unicode `parseEnhancedLrcText` Node round-trip, single CUDA→CPU retry, and no CPU retry on formatting error; co-authored with `@cloudgpuapp`).
+- **Keyless MusicXML Explicit C Major Default (`#246`, PR #305):** Emitted explicit `{ ticks: 0, fifths: 0, mode: 'major', vfKeySpec: 'C' }` metadata in `musicxml-converter.js` when a MusicXML score omits `<key>`, treated keyless MusicXML metadata as explicit C major (`keyIsEstimated = false`) in `notation-engine.js` `buildScoreData()`, and added a regression test in `tests/regression.test.js` (co-authored with `@AidenChan2025`).
+- **Dead CSS & Audition Early-Abort Cleanup (`#246`, PR #305):** Removed unused `.grimoire-empty`, `.grimoire-footer`, `.grimoire-footer code`, and `.quest-bounties-heading` rules from `styles.css` (preserving `.quest-stage-pill.stage-complete`, which is used dynamically by `setQuestStageUI('complete', ...)`), and cleared `.is-auditioning` / `.is-armed` on the early-abort path in `modules/audio-engine.js` (co-authored with `@AidenChan2025`).
+
 ## [1.16.3] - 2026-12-02
 
 ### Fixed
